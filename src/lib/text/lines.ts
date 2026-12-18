@@ -1,0 +1,225 @@
+import { countGraphemes, createRandom, splitLines, unescapeText } from "./segment";
+
+export type SortBy = "none" | "alpha" | "natural" | "length" | "numeric" | "shuffle";
+
+export interface LineOptions {
+  /** Break the text on a delimiter first, so "a, b, c" becomes three lines. */
+  split: boolean;
+  splitDelimiter: string;
+  trim: "none" | "both" | "start" | "end";
+  removeEmpty: boolean;
+  dedupe: boolean;
+  dedupeIgnoreCase: boolean;
+  dedupeIgnoreWhitespace: boolean;
+  dedupeKeep: "first" | "last";
+  sortBy: SortBy;
+  sortDescending: boolean;
+  sortIgnoreCase: boolean;
+  /** Seed for the shuffle, so the same seed gives the same order. */
+  seed: number;
+  reverse: boolean;
+  prefix: string;
+  suffix: string;
+  number: boolean;
+  numberStart: number;
+  numberSeparator: string;
+  numberPad: boolean;
+  /** Put the lines back together with a delimiter instead of line breaks. */
+  join: boolean;
+  joinDelimiter: string;
+}
+
+export const defaultLineOptions: LineOptions = {
+  split: false,
+  splitDelimiter: ",",
+  trim: "none",
+  removeEmpty: false,
+  dedupe: false,
+  dedupeIgnoreCase: false,
+  dedupeIgnoreWhitespace: false,
+  dedupeKeep: "first",
+  sortBy: "none",
+  sortDescending: false,
+  sortIgnoreCase: true,
+  seed: 1,
+  reverse: false,
+  prefix: "",
+  suffix: "",
+  number: false,
+  numberStart: 1,
+  numberSeparator: ". ",
+  numberPad: false,
+  join: false,
+  joinDelimiter: ", ",
+};
+
+export interface LineResult {
+  output: string;
+  linesIn: number;
+  linesOut: number;
+  emptyRemoved: number;
+  duplicatesRemoved: number;
+}
+
+export function trimLine(line: string, mode: LineOptions["trim"]): string {
+  if (mode === "both") return line.trim();
+  if (mode === "start") return line.trimStart();
+  if (mode === "end") return line.trimEnd();
+  return line;
+}
+
+export function removeDuplicateLines(
+  lines: string[],
+  options: { ignoreCase?: boolean; ignoreWhitespace?: boolean; keep?: "first" | "last" } = {},
+): string[] {
+  const key = (line: string) => {
+    let k = line;
+    if (options.ignoreWhitespace) k = k.trim().replace(/\s+/g, " ");
+    if (options.ignoreCase) k = k.toLowerCase();
+    return k;
+  };
+  const seen = new Set<string>();
+  if (options.keep === "last") {
+    const kept: string[] = [];
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const k = key(lines[i]);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      kept.push(lines[i]);
+    }
+    return kept.reverse();
+  }
+  return lines.filter((line) => {
+    const k = key(line);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+const FIRST_NUMBER = /-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:e[-+]?\d+)?|-?\.\d+/i;
+
+/** The first number written in a line, or NaN when there is none. */
+export function leadingNumber(line: string): number {
+  const match = FIRST_NUMBER.exec(line);
+  return match ? Number(match[0].replace(/,/g, "")) : NaN;
+}
+
+export function shuffleLines(lines: string[], seed: number): string[] {
+  const out = lines.slice();
+  const random = createRandom(seed);
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+export function sortLines(
+  lines: string[],
+  by: SortBy,
+  options: { descending?: boolean; ignoreCase?: boolean; seed?: number } = {},
+): string[] {
+  if (by === "none") return lines;
+  if (by === "shuffle") return shuffleLines(lines, options.seed ?? 1);
+  const direction = options.descending ? -1 : 1;
+  // Decorate with the original position so equal lines keep their order in both directions.
+  const indexed = lines.map((line, index) => ({ line, index }));
+  let compare: (a: string, b: string) => number;
+  if (by === "alpha" || by === "natural") {
+    const collator = new Intl.Collator(undefined, {
+      numeric: by === "natural",
+      sensitivity: options.ignoreCase ? "accent" : "variant",
+    });
+    compare = (a, b) => collator.compare(a, b);
+  } else if (by === "length") {
+    const lengths = new Map<string, number>();
+    const length = (s: string) => {
+      let n = lengths.get(s);
+      if (n === undefined) {
+        n = countGraphemes(s);
+        lengths.set(s, n);
+      }
+      return n;
+    };
+    compare = (a, b) => length(a) - length(b);
+  } else {
+    const numbers = new Map<string, number>();
+    const value = (s: string) => {
+      let n = numbers.get(s);
+      if (n === undefined) {
+        n = leadingNumber(s);
+        numbers.set(s, n);
+      }
+      return n;
+    };
+    // Lines without a number always go last, whichever direction is chosen.
+    compare = (a, b) => {
+      const x = value(a);
+      const y = value(b);
+      if (Number.isNaN(x) || Number.isNaN(y)) return Number.isNaN(x) === Number.isNaN(y) ? 0 : (Number.isNaN(x) ? 1 : -1) * direction;
+      return x - y;
+    };
+  }
+  indexed.sort((a, b) => compare(a.line, b.line) * direction || a.index - b.index);
+  return indexed.map((x) => x.line);
+}
+
+export function numberLines(lines: string[], start: number, separator: string, pad: boolean): string[] {
+  const width = pad ? String(start + lines.length - 1).length : 0;
+  return lines.map((line, i) => `${String(start + i).padStart(width, "0")}${separator}${line}`);
+}
+
+/**
+ * Run every enabled step in a fixed order: split, trim, remove empty, remove duplicates, sort,
+ * reverse, prefix and suffix, number, join.
+ */
+export function processLines(text: string, options: LineOptions): LineResult {
+  if (text.length === 0) return { output: "", linesIn: 0, linesOut: 0, emptyRemoved: 0, duplicatesRemoved: 0 };
+  const endsWithBreak = /(?:\r\n|\r|\n)$/.test(text);
+  let lines = splitLines(text);
+  // A final line break ends the last line; it does not start an empty one.
+  if (endsWithBreak) lines.pop();
+  const linesIn = lines.length;
+
+  if (options.split) {
+    const delimiter = unescapeText(options.splitDelimiter);
+    if (delimiter.length > 0) lines = lines.flatMap((line) => line.split(delimiter));
+  }
+  if (options.trim !== "none") lines = lines.map((line) => trimLine(line, options.trim));
+
+  let emptyRemoved = 0;
+  if (options.removeEmpty) {
+    const before = lines.length;
+    lines = lines.filter((line) => line.trim().length > 0);
+    emptyRemoved = before - lines.length;
+  }
+
+  let duplicatesRemoved = 0;
+  if (options.dedupe) {
+    const before = lines.length;
+    lines = removeDuplicateLines(lines, {
+      ignoreCase: options.dedupeIgnoreCase,
+      ignoreWhitespace: options.dedupeIgnoreWhitespace,
+      keep: options.dedupeKeep,
+    });
+    duplicatesRemoved = before - lines.length;
+  }
+
+  lines = sortLines(lines, options.sortBy, {
+    descending: options.sortDescending,
+    ignoreCase: options.sortIgnoreCase,
+    seed: options.seed,
+  });
+  if (options.reverse) lines = lines.slice().reverse();
+
+  const prefix = unescapeText(options.prefix);
+  const suffix = unescapeText(options.suffix);
+  if (prefix || suffix) lines = lines.map((line) => prefix + line + suffix);
+  if (options.number) lines = numberLines(lines, options.numberStart, unescapeText(options.numberSeparator), options.numberPad);
+
+  const output = options.join
+    ? lines.join(unescapeText(options.joinDelimiter))
+    : lines.join("\n") + (endsWithBreak && lines.length > 0 ? "\n" : "");
+  return { output, linesIn, linesOut: lines.length, emptyRemoved, duplicatesRemoved };
+}
