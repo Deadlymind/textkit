@@ -36,6 +36,7 @@ export function SiteFooter() {
               <li><Link href="/privacy/" className="hover:text-foreground">Privacy</Link></li>
               <li><a href="/sitemap.xml" className="hover:text-foreground">Sitemap</a></li>
               <li><a href="https://deadlymind.com/loadout" className="hover:text-foreground">More free tools</a></li>
+              <li><a href="https://github.com/Deadlymind/textkit" className="hover:text-foreground">Source on GitHub</a></li>
             </ul>
           </nav>
         </div>
