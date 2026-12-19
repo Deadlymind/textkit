@@ -44,7 +44,7 @@ const SMALL_WORDS = new Set([
   "up", "v", "via", "vs", "yet",
 ]);
 
-const WORD = /[\p{L}\p{N}][\p{L}\p{N}'’]*/gu;
+const WORD = /[\p{L}\p{N}][\p{L}\p{N}\p{M}'’]*/gu;
 const LETTER = /\p{L}/u;
 
 function upperFirst(word: string): string {
@@ -129,7 +129,7 @@ export function splitWords(line: string): string[] {
     .replace(/['’]/g, "")
     .replace(/([\p{Ll}\p{N}])(\p{Lu})/gu, "$1 $2")
     .replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, "$1 $2")
-    .split(/[^\p{L}\p{N}]+/u)
+    .split(/[^\p{L}\p{N}\p{M}]+/u)
     .filter(Boolean);
 }
 

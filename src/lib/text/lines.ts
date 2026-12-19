@@ -97,7 +97,8 @@ export function removeDuplicateLines(
   });
 }
 
-const FIRST_NUMBER = /-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:e[-+]?\d+)?|-?\.\d+/i;
+// A hyphen right after a letter or digit is a hyphen, not a minus sign: item-12 holds 12, not -12.
+const FIRST_NUMBER = /(?:(?<![\p{L}\p{N}])-)?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:e[-+]?\d+)?|(?:(?<![\p{L}\p{N}])-)?\.\d+/iu;
 
 /** The first number written in a line, or NaN when there is none. */
 export function leadingNumber(line: string): number {

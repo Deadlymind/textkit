@@ -19,8 +19,13 @@ export function reverseText(text: string, by: ReverseBy): string {
       return splitLines(text)
         .map((line) => (line.match(/\s+|\S+/g) ?? []).reverse().join(""))
         .join("\n");
-    case "lines":
-      return splitLines(text).reverse().join("\n");
+    case "lines": {
+      // The final line break stays at the end instead of becoming an empty first line.
+      const lines = splitLines(text);
+      const trailing = lines.length > 1 && lines[lines.length - 1] === "";
+      if (trailing) lines.pop();
+      return lines.reverse().join("\n") + (trailing ? "\n" : "");
+    }
   }
 }
 

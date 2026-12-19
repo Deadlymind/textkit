@@ -108,7 +108,7 @@ export function slugify(title: string, options: SlugOptions = defaultSlugOptions
     .replace(/\+/g, " plus ")
     .replace(/%/g, " percent ");
   if (options.lowercase) text = text.toLowerCase();
-  let words = text.split(options.asciiOnly ? /[^A-Za-z0-9]+/ : /[^\p{L}\p{N}]+/u).filter(Boolean);
+  let words = text.split(options.asciiOnly ? /[^A-Za-z0-9]+/ : /[^\p{L}\p{N}\p{M}]+/u).filter(Boolean);
   if (options.removeStopWords) {
     const kept = words.filter((w) => !isStopWord(w));
     if (kept.length > 0) words = kept;

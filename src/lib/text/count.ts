@@ -65,9 +65,11 @@ const CJK = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}";
  * Japanese have no spaces, so each of their characters counts as a word, as word processors do.
  */
 const WORD = new RegExp(
-  `[${CJK}]|(?:(?![${CJK}])[\\p{L}\\p{N}])+(?:(?:['’._-]|,(?=\\d))(?:(?![${CJK}])[\\p{L}\\p{N}])+)*`,
+  // \p{M}: the vowel signs of Hindi and Thai and the marks of decomposed accents are part of the word.
+  `[${CJK}]|(?:(?![${CJK}])[\\p{L}\\p{N}\\p{M}])+(?:(?:['’._-]|,(?=\\d))(?:(?![${CJK}])[\\p{L}\\p{N}\\p{M}])+)*`,
   "gu",
 );
+const CJK_CHAR = new RegExp(`^[${CJK}]$`, "u");
 
 export function getWords(text: string): string[] {
   return text.match(WORD) ?? [];
@@ -139,7 +141,7 @@ export function keywordDensity(
   const lower = words.map((w) => w.toLowerCase().replace(/’/g, "'"));
   const counts = new Map<string, number>();
   const skip = (w: string) =>
-    (options.excludeStopWords && STOP_WORDS.has(w)) || (size === 1 && w.length < options.minWordLength);
+    (options.excludeStopWords && STOP_WORDS.has(w)) || (size === 1 && w.length < options.minWordLength && !CJK_CHAR.test(w));
   const total = Math.max(0, lower.length - size + 1);
   for (let i = 0; i < total; i++) {
     // Phrases may contain small words in the middle, but not at either end.
@@ -248,6 +250,8 @@ export function analyzeText(text: string, options: CountOptions = defaultCountOp
     }
   }
   const lines = text.length === 0 ? [] : splitLines(text);
+  // A final line break ends the last line; it does not start another one.
+  if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
   let paragraphs = 0;
   for (const line of lines) if (/\S/.test(line)) paragraphs += 1;
   const tooLongForX = text.length > 200_000;

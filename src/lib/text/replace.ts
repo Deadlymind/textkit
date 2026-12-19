@@ -117,7 +117,10 @@ function oneLine(text: string): string {
   return text.replace(/\r\n|\r|\n/g, "↵").replace(/\t/g, "→");
 }
 
-export function findAndReplace(text: string, options: ReplaceOptions): ReplaceResult {
+export function findAndReplace(input: string, options: ReplaceOptions): ReplaceResult {
+  // A file from Windows ends its lines with \r\n. Left in, $ matched twice per line and a search for \n left
+  // a stray \r behind.
+  const text = input.replace(/\r\n?/g, "\n");
   const { pattern, error } = buildPattern(options);
   if (!pattern) return { output: text, count: 0, matches: [], error };
   const template = options.regex || options.escapes ? unescapeText(options.replace) : options.replace;

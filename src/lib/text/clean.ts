@@ -37,6 +37,12 @@ const ENTITIES: Record<string, string> = {
   middot: "·", euro: "€", pound: "£", yen: "¥", cent: "¢", deg: "°", times: "×", divide: "÷", laquo: "«",
   raquo: "»", sect: "§", para: "¶", plusmn: "±", frac12: "½", frac14: "¼", frac34: "¾", iexcl: "¡", iquest: "¿",
   larr: "←", rarr: "→", uarr: "↑", darr: "↓", ensp: " ", emsp: " ", thinsp: " ", shy: "", zwnj: "", zwj: "",
+  aacute: "á", eacute: "é", iacute: "í", oacute: "ó", uacute: "ú", agrave: "à", egrave: "è", igrave: "ì", ograve: "ò",
+  ugrave: "ù", acirc: "â", ecirc: "ê", icirc: "î", ocirc: "ô", ucirc: "û", auml: "ä", euml: "ë", iuml: "ï", ouml: "ö",
+  uuml: "ü", atilde: "ã", otilde: "õ", ntilde: "ñ", ccedil: "ç", aring: "å", oslash: "ø", aelig: "æ", szlig: "ß",
+  Aacute: "Á", Eacute: "É", Iacute: "Í", Oacute: "Ó", Uacute: "Ú", Agrave: "À", Egrave: "È", Igrave: "Ì", Ograve: "Ò",
+  Ugrave: "Ù", Acirc: "Â", Ecirc: "Ê", Icirc: "Î", Ocirc: "Ô", Ucirc: "Û", Auml: "Ä", Euml: "Ë", Iuml: "Ï", Ouml: "Ö",
+  Uuml: "Ü", Atilde: "Ã", Otilde: "Õ", Ntilde: "Ñ", Ccedil: "Ç", Aring: "Å", Oslash: "Ø", AElig: "Æ",
 };
 
 /** Turn &amp;, &#8217; and &#x2019; style entities into the characters they stand for. */
@@ -47,7 +53,9 @@ export function decodeEntities(text: string): string {
       if (!Number.isFinite(point) || point <= 0 || point > 0x10ffff || (point >= 0xd800 && point <= 0xdfff)) return whole;
       return String.fromCodePoint(point);
     }
-    return ENTITIES[code] ?? ENTITIES[code.toLowerCase()] ?? whole;
+    // Own entries only: &constructor; used to print the source of a built-in function.
+    const named = (key: string) => (Object.prototype.hasOwnProperty.call(ENTITIES, key) ? ENTITIES[key] : undefined);
+    return named(code) ?? named(code.toLowerCase()) ?? whole;
   });
 }
 
@@ -66,11 +74,18 @@ export function stripHtml(html: string): { text: string; tags: number } {
       tags += 1;
       return "\n";
     })
+    // Cells of a table row are kept apart.
+    .replace(/<\/t[dh]\s*>(?=\s*<t[dh][\s>])/gi, () => {
+      tags += 1;
+      return "\t";
+    })
     .replace(BLOCK_END, () => {
       tags += 1;
       return "\n";
     })
-    .replace(/<\/?[a-z][^<>]*>|<!doctype[^>]*>/gi, () => {
+    // A tag is a name, then nothing or a space and attributes: "Jane <jane@example.com>" and <https://x.com>
+    // are text, and used to be deleted.
+    .replace(/<\/?[a-z][a-z0-9:-]*(?:\s[^<>]*)?\/?>|<!doctype[^>]*>/gi, () => {
       tags += 1;
       return "";
     });
@@ -91,8 +106,9 @@ const INVISIBLE = new RegExp(
     // Invisible operators and tag characters.
     "[\\u2061-\\u2064]",
     // Zero-width joiner, unless it is gluing an emoji sequence together.
-    "(?<![\\p{Extended_Pictographic}\\ufe0f\\u{1f3fb}-\\u{1f3ff}])\\u200d",
-    "\\u200d(?!\\p{Extended_Pictographic})",
+    // ... or joining letters in a script that needs it (Sinhala and Bengali conjuncts).
+    `(?<![\\p{Extended_Pictographic}\\ufe0f\\u{1f3fb}-\\u{1f3ff}${ZWNJ_SCRIPTS}])\\u200d`,
+    `\\u200d(?![\\p{Extended_Pictographic}${ZWNJ_SCRIPTS}])`,
     // Zero-width non-joiner, unless it sits inside a word in a script that needs it.
     `(?<![${ZWNJ_SCRIPTS}])\\u200c`,
     `\\u200c(?![${ZWNJ_SCRIPTS}])`,
@@ -119,9 +135,10 @@ export function removeInvisible(text: string): { text: string; count: number } {
 
 export function normalizeQuotes(text: string): { text: string; count: number } {
   let count = 0;
-  const out = text.replace(/[‘’‚‛′‹›`´]|[“”„‟″«»]/g, (ch) => {
+  // Not the backtick: it marks code, as in `npm i`.
+  const out = text.replace(/[‘’‚‛′‹›´]|[“”„‟″«»]/g, (ch) => {
     count += 1;
-    return "‘’‚‛′‹›`´".includes(ch) ? "'" : '"';
+    return "‘’‚‛′‹›´".includes(ch) ? "'" : '"';
   });
   return { text: out, count };
 }
@@ -144,7 +161,8 @@ const SPECIAL_LETTERS: Record<string, string> = {
 export function removeAccents(text: string): string {
   return text
     .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
+    // After a Latin letter only: in Cyrillic and Greek the mark makes another letter (й, ё, ї, ή).
+    .replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, "$1")
     .normalize("NFC")
     .replace(/[ßẞæÆœŒøØđĐłŁþÞðÐıħĦ]/g, (ch) => SPECIAL_LETTERS[ch] ?? ch);
 }
@@ -243,7 +261,8 @@ export function cleanText(text: string, options: CleanOptions): CleanResult {
     out = removeAccents(out);
     let changed = 0;
     if (before !== out) {
-      const marks = before.normalize("NFD").match(/[\u0300-\u036f]/g)?.length ?? 0;
+      const split = before.normalize("NFD");
+      const marks = split.length - split.replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, "$1").length;
       const letters = before.match(/[ßẞæÆœŒøØđĐłŁþÞðÐıħĦ]/g)?.length ?? 0;
       changed = marks + letters;
     }

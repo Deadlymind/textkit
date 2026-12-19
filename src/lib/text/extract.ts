@@ -25,8 +25,8 @@ export interface ExtractResult {
 const PATTERNS: Record<ExtractKind, RegExp> = {
   emails: /[\p{L}\p{N}_%+-]+(?:\.[\p{L}\p{N}_%+-]+)*@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}/gu,
   urls: /(?<![\p{L}\p{N}@.])(?:(?:https?|ftp):\/\/|www\.)[^\s<>"'`{}|\\^]+/giu,
-  numbers: /(?:(?<![\p{L}\p{N}])-)?(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.\d+)?/gu,
-  hashtags: /(?<![\p{L}\p{N}_&\/])#[\p{L}\p{N}_]*[\p{L}_][\p{L}\p{N}_]*/gu,
+  numbers: /(?:(?<![\p{L}\p{N}])-)?(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.\d+)?|(?<![\p{L}\p{N}.])-?\.\d+/gu,
+  hashtags: /(?<![\p{L}\p{N}_&\/])#[\p{L}\p{N}_]*[\p{L}_][\p{L}\p{N}\p{M}_]*/gu,
   mentions: /(?<![\p{L}\p{N}_@.\/])@[A-Za-z0-9_](?:[A-Za-z0-9_.]*[A-Za-z0-9_])?/gu,
 };
 
@@ -54,7 +54,8 @@ export function extract(text: string, options: ExtractOptions): ExtractResult {
   if (options.unique) {
     const seen = new Set<string>();
     items = found.filter((item) => {
-      const key = options.ignoreCase ? item.toLowerCase() : item;
+      // Not for links: the path of a link is case-sensitive, youtu.be/AbC and youtu.be/abc are two videos.
+      const key = options.ignoreCase && options.kind !== "urls" ? item.toLowerCase() : item;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
