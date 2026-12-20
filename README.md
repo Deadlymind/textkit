@@ -1,5 +1,7 @@
 # TextKit
 
+**Live site: [textkit.deadlymind.com](https://textkit.deadlymind.com)**
+
 A free set of online text tools that runs entirely in the browser: count, convert, sort, replace, compare, clean, generate, extract and transform text. There is no backend, database, authentication, analytics or paid API. Text is processed on the user's device and never uploaded.
 
 ## Features
