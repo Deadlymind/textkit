@@ -59,7 +59,10 @@ export function decodeEntities(text: string): string {
   });
 }
 
-const BLOCK_END = /<\/(?:p|div|h[1-6]|li|tr|blockquote|section|article|header|footer|ul|ol|table|pre|dd|dt|figure|figcaption)\s*>/gi;
+const BLOCK = "p|div|h[1-6]|li|tr|blockquote|section|article|header|footer|ul|ol|table|pre|dd|dt|figure|figcaption|title|option";
+const BLOCK_END = new RegExp(`</(?:${BLOCK})\\s*>`, "gi");
+// Text right before an opening block tag ends its own line: "Intro<p>para</p>", "<li>Parent<ul>…".
+const BLOCK_START = new RegExp(`(?<=[^\\s>])(?:</?(?:span|a|b|i|em|strong|u|small|code|label)\\b[^<>]*>)*(?=<(?:${BLOCK})\\b[^<>]*>)`, "gi");
 
 /** Remove markup and keep the readable text. Paragraphs, list items and <br> become line breaks. */
 export function stripHtml(html: string): { text: string; tags: number } {
@@ -70,7 +73,7 @@ export function stripHtml(html: string): { text: string; tags: number } {
       tags += 1;
       return "";
     })
-    .replace(/<br\s*\/?>/gi, () => {
+    .replace(/<(?:br|hr)\b[^<>]*>/gi, () => {
       tags += 1;
       return "\n";
     })
@@ -79,6 +82,7 @@ export function stripHtml(html: string): { text: string; tags: number } {
       tags += 1;
       return "\t";
     })
+    .replace(BLOCK_START, (inline) => `\n${inline}`)
     .replace(BLOCK_END, () => {
       tags += 1;
       return "\n";
@@ -174,7 +178,8 @@ const EMOJI = new RegExp(
     // Keycaps such as 1️⃣.
     "[#*0-9]\\ufe0f?\\u20e3",
     // Pictographs, with skin tones, variation selectors, joined sequences and tag sequences.
-    "(?:\\p{Emoji_Presentation}|\\p{Extended_Pictographic}\\ufe0f|[\\u2600-\\u27bf\\u{1f000}-\\u{1faff}])" +
+    // In the symbols block only real emoji go: rating stars, check marks, arrows and music notes are text.
+    "(?:\\p{Emoji_Presentation}|\\p{Extended_Pictographic}\\ufe0f|(?=[\\u2600-\\u27bf])\\p{Emoji}|[\\u{1f000}-\\u{1faff}])" +
       "(?:[\\ufe0e\\ufe0f]|[\\u{1f3fb}-\\u{1f3ff}]|[\\u{e0020}-\\u{e007f}]|\\u200d(?:\\p{Extended_Pictographic}|[\\u2600-\\u27bf]))*",
   ].join("|"),
   "gu",

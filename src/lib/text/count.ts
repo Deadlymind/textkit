@@ -83,7 +83,7 @@ export function countWords(text: string): number {
 }
 
 const ABBREVIATIONS = new Set([
-  "mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "vs", "etc", "e.g", "i.e", "no", "fig", "inc", "ltd", "co", "mt",
+  "mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "vs", "etc", "e.g", "i.e", "fig", "inc", "ltd", "co", "mt",
   "gen", "col", "lt", "sgt", "rev", "approx", "est", "dept", "vol", "pp", "ca", "cf",
 ]);
 
@@ -105,6 +105,10 @@ export function countSentences(text: string): number {
       const before = text.slice(wordStart, match.index).replace(/^[("'“‘[]+/, "");
       const lower = before.toLowerCase();
       if (ABBREVIATIONS.has(lower) || /^\p{Lu}$/u.test(before)) continue;
+      // "No. 5" is an abbreviation; a plain "No." ends a sentence.
+      if (lower === "no" && /^\s*\d/.test(text.slice(end, end + 8))) continue;
+      // "1." at the start of a line is a list marker, not a sentence.
+      if (/^\d{1,3}$/.test(before) && !HAS_CONTENT.test(text.slice(start, wordStart))) continue;
     }
     if (HAS_CONTENT.test(text.slice(start, match.index))) count += 1;
     start = end;

@@ -188,7 +188,8 @@ export function diffKeys(aKeys: string[], bKeys: string[]): { runs: Run[]; appro
   return { runs: tidy(runs), approximate };
 }
 
-const WORD_TOKEN = /\s+|[\p{L}\p{N}_]+|[^\s\p{L}\p{N}_]/gu;
+// Marks stay with their letter: Hindi and Thai vowel signs and decomposed accents are not words of their own.
+const WORD_TOKEN = /\s+|[\p{L}\p{N}_][\p{L}\p{N}\p{M}_]*|[^\s\p{L}\p{N}_]\p{M}*/gu;
 
 export function tokenize(text: string, mode: DiffMode): string[] {
   if (mode === "line") return text.length === 0 ? [] : splitLines(text);
@@ -276,6 +277,11 @@ export function diffTexts(a: string, b: string, options: DiffOptions = defaultDi
   const { mode } = options;
   const aTokens = tokenize(a, mode);
   const bTokens = tokenize(b, mode);
+  // A final line break ends the last line on both sides; it is not one more (empty) line.
+  if (mode === "line" && aTokens.length > 1 && bTokens.length > 1 && aTokens[aTokens.length - 1] === "" && bTokens[bTokens.length - 1] === "") {
+    aTokens.pop();
+    bTokens.pop();
+  }
   const { runs, approximate } = diffKeys(
     aTokens.map((t) => keyOf(t, mode, options)),
     bTokens.map((t) => keyOf(t, mode, options)),

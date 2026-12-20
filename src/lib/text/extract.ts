@@ -35,7 +35,7 @@ function trimUrl(url: string): string {
   let out = url;
   for (;;) {
     const last = out[out.length - 1];
-    if (/[.,;:!?…]/.test(last)) out = out.slice(0, -1);
+    if (/[.,;:!?…”’»›]/.test(last)) out = out.slice(0, -1);
     else if (last === ")" && !out.includes("(")) out = out.slice(0, -1);
     else if (last === "]" && !out.includes("[")) out = out.slice(0, -1);
     else break;

@@ -44,6 +44,8 @@ const SMALL_WORDS = new Set([
   "up", "v", "via", "vs", "yet",
 ]);
 
+const TITLE_ABBREVIATIONS = new Set(["mr", "mrs", "ms", "dr", "prof", "st", "jr", "sr", "vs", "no", "vol", "ft"]);
+
 const WORD = /[\p{L}\p{N}][\p{L}\p{N}\p{M}'’]*/gu;
 const LETTER = /\p{L}/u;
 
@@ -84,7 +86,10 @@ export function toTitleCase(text: string): string {
         cursor = at + word.length;
         const lower = word.toLowerCase();
         const hasOwnCapitals = !shouting && word.slice(1) !== word.slice(1).toLowerCase();
-        const opensClause = i === 0 || /[:.!?—–]\s*["'“‘(]*$/.test(between);
+        const previous = i > 0 ? matches[i - 1][0].toLowerCase() : "";
+        // "Mr. and Mrs.", "vs. the", "U.S. and": the full stop belongs to an abbreviation, not to the end of a clause.
+        const afterAbbreviation = between.startsWith(".") && (/^\p{L}$/u.test(previous) || TITLE_ABBREVIATIONS.has(previous));
+        const opensClause = i === 0 || (!afterAbbreviation && /[:.!?—–]\s*["'“‘(]*$/.test(between));
         const isLast = i === matches.length - 1;
         if (hasOwnCapitals) out += word;
         else if (SMALL_WORDS.has(lower) && !opensClause && !isLast) out += lower;
