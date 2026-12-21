@@ -1,5 +1,7 @@
 "use client";
 
+import { locale, t } from "@/i18n";
+import { diagnostic, number, statistic } from "./presentation";
 import { useMemo, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { defaultReplaceOptions, type ReplaceOptions } from "@/lib/text/replace";
@@ -29,7 +31,7 @@ export function ReplaceTool() {
             onChange={(find) => set({ find })}
             placeholder={options.regex ? "(\\d{4})-(\\d{2})-(\\d{2})" : "Text to look for"}
             invalid={Boolean(patternError)}
-            hint={patternError ? <span className="text-destructive">Pattern error: {patternError}</span> : undefined}
+            hint={patternError ? <span className="text-destructive">Pattern error: <span translate="no">{diagnostic(patternError, "Invalid regular expression")}</span></span> : undefined}
           />
           <TextField
             label="Replace with"
@@ -63,17 +65,17 @@ export function ReplaceTool() {
           error={error}
           filename="textkit-replaced.txt"
           current="find-replace"
-          summary={searching && !patternError ? `${count.toLocaleString("en-US")} match${count === 1 ? "" : "es"} replaced` : null}
+          summary={searching && !patternError ? (locale() === "en" ? `${number(count)} match${count === 1 ? "" : "es"} replaced` : statistic("Matches replaced", count)) : null}
         />
       </div>
 
       <Panel
         label={
           <>
-            Matches{searching && !patternError ? ` · ${count.toLocaleString("en-US")}` : ""}
+            Matches{searching && !patternError ? ` · ${number(count)}` : ""}
           </>
         }
-        footer={result && count > result.matches.length ? `Showing the first ${result.matches.length} of ${count.toLocaleString("en-US")} matches. All of them are replaced in the result.` : null}
+        footer={result && count > result.matches.length ? <span translate="no">{t("Showing the first {shown} of {total} matches. All of them are replaced in the result.", { shown: number(result.matches.length), total: number(count) })}</span> : null}
       >
         {result && result.matches.length > 0 ? (
           <ol className="max-h-96 divide-y divide-border/60 overflow-auto">
@@ -82,12 +84,12 @@ export function ReplaceTool() {
                 <span className="tabular w-14 shrink-0 font-mono text-xs text-muted-foreground">
                   <span className="sr-only">Line </span>
                   <span aria-hidden="true">L</span>
-                  {match.line}
+                  {number(match.line)}
                 </span>
-                <span translate="no" className="min-w-0 flex-1 font-mono text-[13px] leading-relaxed break-all whitespace-pre-wrap">
+                <span dir="auto" translate="no" className="min-w-0 flex-1 font-mono text-[13px] leading-relaxed break-all whitespace-pre-wrap">
                   <span className="text-muted-foreground">{match.before}</span>
                   <del className="rounded-sm bg-del-strong/70 px-0.5 text-foreground decoration-del/70">{match.match || "∅"}</del>
-                  <ArrowRight className="mx-1 inline size-3 text-muted-foreground" aria-label="becomes" />
+                  <ArrowRight className="mx-1 inline size-3 rtl:rotate-180 text-muted-foreground" aria-label={t("becomes")} />
                   <ins className="rounded-sm bg-add-strong/70 px-0.5 text-foreground no-underline">{match.replacement || "∅"}</ins>
                   <span className="text-muted-foreground">{match.after}</span>
                 </span>

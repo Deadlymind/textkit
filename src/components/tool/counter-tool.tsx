@@ -1,15 +1,15 @@
 "use client";
 
+import { locale, t } from "@/i18n";
 import { useMemo, useState } from "react";
-import { defaultCountOptions, formatDuration, lengthLimits, type CountOptions, type TextStats } from "@/lib/text/count";
+import { defaultCountOptions, lengthLimits, type CountOptions, type TextStats } from "@/lib/text/count";
 import { cn } from "@/lib/utils";
 import { Check, NumberField, Segmented } from "./controls";
 import { useJob } from "./engine-client";
 import { InputPanel, Panel, ResultActions, Working } from "./panels";
 import { proseSample } from "./samples";
 import { useWorkingText } from "./text-store";
-
-const number = (value: number) => value.toLocaleString("en-US");
+import { diagnostic, duration, number, percent, statistic } from "./presentation";
 
 function report(stats: TextStats): string {
   const rows: [string, string][] = [
@@ -20,14 +20,14 @@ function report(stats: TextStats): string {
     ["Paragraphs", number(stats.paragraphs)],
     ["Lines", number(stats.lines)],
     ["Unique words", number(stats.uniqueWords)],
-    ["Average word length", stats.averageWordLength.toFixed(1)],
+    ["Average word length", number(stats.averageWordLength, 1)],
     ["Longest word", stats.longestWord || "-"],
-    ["Size (UTF-8)", `${number(stats.bytes)} bytes`],
-    ["Reading time", formatDuration(stats.readingSeconds)],
-    ["Speaking time", formatDuration(stats.speakingSeconds)],
+    ["Size (UTF-8)", `${number(stats.bytes)} ${t("bytes")}`],
+    ["Reading time", duration(stats.readingSeconds)],
+    ["Speaking time", duration(stats.speakingSeconds)],
   ];
-  const keywords = stats.keywords.slice(0, 15).map((k) => `  ${k.term}: ${k.count} (${k.percent.toFixed(1)}%)`);
-  return [...rows.map(([label, value]) => `${label}: ${value}`), ...(keywords.length ? ["", "Top keywords:", ...keywords] : [])].join("\n");
+  const keywords = stats.keywords.slice(0, 15).map((k) => `  ${k.term}: ${number(k.count)} (${percent(k.percent, 1)})`);
+  return [...rows.map(([label, value]) => statistic(label, value)), ...(keywords.length ? ["", t("Top keywords:"), ...keywords] : [])].join("\n");
 }
 
 function Stat({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
@@ -48,7 +48,7 @@ function LimitRow({ label, used, limit, note }: { label: string; used: number; l
         <span>{label}</span>
         <span className={cn("tabular shrink-0 font-mono text-xs", over ? "font-medium text-destructive" : "text-muted-foreground")}>
           {number(used)} / {number(limit)}
-          <span className="sr-only">{over ? ` (${number(used - limit)} over the limit)` : ` (${number(limit - used)} left)`}</span>
+          <span translate="no" className="sr-only"> ({t(over ? "{n} over the limit" : "{n} left", { n: number(Math.abs(used - limit)) })})</span>
         </span>
       </div>
       <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
@@ -63,12 +63,13 @@ export function CounterTool() {
   const [text, setText] = useWorkingText();
   const [options, setOptions] = useState<CountOptions>(defaultCountOptions);
   const job = useMemo(() => ({ tool: "count" as const, text, options }), [text, options]);
-  const { result: stats, pending } = useJob(job);
+  const { result: stats, pending, error } = useJob(job);
   const set = (patch: Partial<CountOptions>) => setOptions((current) => ({ ...current, ...patch }));
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)]">
       <div className="flex min-w-0 flex-col gap-4">
+        {error ? <p translate="no" role="alert" className="text-sm text-destructive">{diagnostic(error)}</p> : null}
         <InputPanel value={text} onChange={setText} sample={proseSample} editorClassName="min-h-80 lg:min-h-[30rem]" className="flex-1" />
       </div>
 
@@ -95,11 +96,11 @@ export function CounterTool() {
             <dt className="text-muted-foreground">Unique words</dt>
             <dd className="tabular text-right font-mono text-[13px]">{number(stats?.uniqueWords ?? 0)}</dd>
             <dt className="text-muted-foreground">Average word length</dt>
-            <dd className="tabular text-right font-mono text-[13px]">{(stats?.averageWordLength ?? 0).toFixed(1)}</dd>
+            <dd className="tabular text-right font-mono text-[13px]">{number(stats?.averageWordLength ?? 0, 1)}</dd>
             <dt className="text-muted-foreground">Longest word</dt>
             <dd className="truncate text-right font-mono text-[13px]" translate="no" title={stats?.longestWord}>{stats?.longestWord || "–"}</dd>
             <dt className="text-muted-foreground">Size as UTF-8</dt>
-            <dd className="tabular text-right font-mono text-[13px]">{number(stats?.bytes ?? 0)} bytes</dd>
+            <dd translate="no" className="tabular text-right font-mono text-[13px]">{number(stats?.bytes ?? 0)} {t("bytes")}</dd>
           </dl>
         </Panel>
 
@@ -107,11 +108,11 @@ export function CounterTool() {
           <div className="grid grid-cols-2 gap-3 p-3">
             <div>
               <div className="font-mono text-[11px] tracking-wider text-muted-foreground uppercase">Reading</div>
-              <div className="mt-0.5 font-heading text-2xl leading-tight">{formatDuration(stats?.readingSeconds ?? 0)}</div>
+              <div translate="no" className="mt-0.5 font-heading text-2xl leading-tight">{duration(stats?.readingSeconds ?? 0)}</div>
             </div>
             <div>
               <div className="font-mono text-[11px] tracking-wider text-muted-foreground uppercase">Speaking</div>
-              <div className="mt-0.5 font-heading text-2xl leading-tight">{formatDuration(stats?.speakingSeconds ?? 0)}</div>
+              <div translate="no" className="mt-0.5 font-heading text-2xl leading-tight">{duration(stats?.speakingSeconds ?? 0)}</div>
             </div>
             <NumberField label="Reading speed (words/min)" value={options.readingWpm} min={50} max={1000} onChange={(readingWpm) => set({ readingWpm })} />
             <NumberField label="Speaking speed (words/min)" value={options.speakingWpm} min={50} max={400} onChange={(speakingWpm) => set({ speakingWpm })} />
@@ -133,10 +134,10 @@ export function CounterTool() {
           <li className="sm:col-span-2">
             <div className="flex items-baseline justify-between gap-3 text-sm">
               <span>Text message (SMS)</span>
-              <span className="tabular font-mono text-xs text-muted-foreground">
+              <span translate="no" className="tabular font-mono text-xs text-muted-foreground">
                 {stats && stats.sms.segments > 0
-                  ? `${number(stats.sms.units)} / ${number(stats.sms.segments * stats.sms.perSegment)} · ${stats.sms.segments} message${stats.sms.segments === 1 ? "" : "s"}`
-                  : "0 / 160"}
+                  ? `${number(stats.sms.units)} / ${number(stats.sms.segments * stats.sms.perSegment)} · ${locale() === "en" ? `${stats.sms.segments} message${stats.sms.segments === 1 ? "" : "s"}` : statistic("Messages", stats.sms.segments)}`
+                  : `${number(0)} / ${number(160)}`}
               </span>
             </div>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -184,7 +185,7 @@ export function CounterTool() {
                         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
                           <div className="h-full rounded-full bg-brand" style={{ width: `${Math.min(100, (row.percent / (stats.keywords[0]?.percent || 1)) * 100)}%` }} />
                         </div>
-                        <span className="tabular w-12 text-right font-mono text-xs text-muted-foreground">{row.percent.toFixed(1)}%</span>
+                        <span className="tabular w-12 text-right font-mono text-xs text-muted-foreground">{percent(row.percent, 1)}</span>
                       </div>
                     </td>
                   </tr>

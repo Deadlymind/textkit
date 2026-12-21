@@ -1,5 +1,7 @@
 "use client";
 
+import { t } from "@/i18n";
+import { statistic } from "./presentation";
 import { useMemo, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -34,10 +36,10 @@ export function CleanTool() {
     text.length === 0 || !result
       ? null
       : result.steps.length === 0
-        ? "Nothing is switched on, so the text is unchanged."
+        ? t("Nothing is switched on, so the text is unchanged.")
         : done.length === 0
-          ? "Already clean: none of the chosen fixes found anything to change."
-          : done.map((step) => `${step.label}: ${step.count.toLocaleString("en-US")}`).join(" · ");
+          ? t("Already clean: none of the chosen fixes found anything to change.")
+          : done.map((step) => statistic(step.label, step.count)).join(" · ");
 
   return (
     <div className="flex flex-col gap-4">

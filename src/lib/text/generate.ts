@@ -152,6 +152,9 @@ const RANDOM_WORDS = (
 ).split(" ");
 
 export interface RandomOptions {
+  /** Localized words are supplied by the caller, including when running in a worker. */
+  vocabulary?: string[];
+  language?: string;
   kind: "characters" | "words";
   /** Characters or words per line. */
   length: number;
@@ -186,12 +189,13 @@ export function randomText(options: RandomOptions): string {
   const lines = Math.min(clampCount(options.lines, randomLimits.lines), Math.max(1, Math.floor(randomLimits.total / length)));
   const out: string[] = [];
   if (options.kind === "words") {
+    const vocabulary = options.vocabulary?.length ? options.vocabulary : RANDOM_WORDS;
     for (let i = 0; i < lines; i++) {
       const words: string[] = [];
-      for (let j = 0; j < length; j++) words.push(RANDOM_WORDS[Math.floor(random() * RANDOM_WORDS.length)]);
+      for (let j = 0; j < length; j++) words.push(vocabulary[Math.floor(random() * vocabulary.length)]);
       let line = words.join(" ");
-      if (options.uppercase && !options.lowercase) line = line.toUpperCase();
-      else if (options.uppercase) line = line[0].toUpperCase() + line.slice(1);
+      if (options.uppercase && !options.lowercase) line = line.toLocaleUpperCase(options.language ?? "en");
+      else if (options.uppercase) line = line[0].toLocaleUpperCase(options.language ?? "en") + line.slice(1);
       out.push(line);
     }
     return out.join("\n");

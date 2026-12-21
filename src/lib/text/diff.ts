@@ -20,6 +20,8 @@ export interface DiffPart {
   t: Side;
   a?: string;
   b?: string;
+  /** Only generated context markers have this property. Never parse the user's text for them. */
+  hiddenCharacters?: number;
 }
 
 export type DiffRow =
@@ -231,7 +233,7 @@ function collapseParts(parts: DiffPart[]): DiffPart[] {
     const hidden = text.length - head.length - tail.length;
     const out: DiffPart[] = [];
     if (head) out.push({ t: 0, a: head });
-    out.push({ t: 0, a: `\n⋯ ${hidden.toLocaleString("en-US")} unchanged characters ⋯\n` });
+    out.push({ t: 0, hiddenCharacters: hidden, a: `\n⋯ ${hidden.toLocaleString("en-US")} unchanged characters ⋯\n` });
     if (tail) out.push({ t: 0, a: tail });
     return out;
   });
@@ -344,7 +346,7 @@ export function diffTexts(a: string, b: string, options: DiffOptions = defaultDi
  * The comparison as plain text. Lines are prefixed with "+ ", "- " or two spaces; word and
  * character diffs use the wdiff notation, [-removed-] and {+added+}.
  */
-export function formatDiff(result: DiffResult): string {
+export function formatDiff(result: DiffResult, marker?: (count: number, unit: "line" | "char") => string): string {
   if (result.rows) {
     const out: string[] = [];
     for (const row of result.rows) {
@@ -352,11 +354,12 @@ export function formatDiff(result: DiffResult): string {
       else if (row.t === "delete") out.push(`- ${row.a}`);
       else if (row.t === "insert") out.push(`+ ${row.b}`);
       else if (row.t === "change") out.push(`- ${row.a}`, `+ ${row.b}`);
+      else if (marker) out.push(`@@ ${marker(row.count, "line")} @@`);
       else out.push(`@@ ${row.count} unchanged line${row.count === 1 ? "" : "s"} @@`);
     }
     return out.join("\n");
   }
   return (result.parts ?? [])
-    .map((p) => (p.t === 0 ? (p.b ?? p.a ?? "") : p.t === -1 ? `[-${p.a ?? ""}-]` : `{+${p.b ?? ""}+}`))
+    .map((p) => p.hiddenCharacters && marker ? `\n⋯ ${marker(p.hiddenCharacters, "char")} ⋯\n` : (p.t === 0 ? (p.b ?? p.a ?? "") : p.t === -1 ? `[-${p.a ?? ""}-]` : `{+${p.b ?? ""}+}`))
     .join("");
 }

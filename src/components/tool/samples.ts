@@ -1,3 +1,5 @@
+import { locale, t } from "@/i18n";
+
 /** Example texts loaded by the Sample buttons. All of it was written for TextKit. */
 
 export const proseSample = `The lighthouse keeper's notebook
@@ -31,7 +33,7 @@ line was cut at a fixed width and the sentences
 no longer flow the way they were written.
 
 It also has “curly quotes”, an em dash — like this — and an ellipsis…
-Café menus, naïve résumés and a little emoji 🎉 round it off.   
+Café menus, naïve résumés and a little emoji 🎉 round it off.
 
 
 
@@ -78,3 +80,24 @@ export const replaceSample = `2026-01-15  ORDER-1042  shipped   alice@example.co
 2026-02-02  ORDER-1051  shipped   carol@example.com
 2026-02-09  ORDER-1060  returned  dave@example.com
 2026-03-21  ORDER-1077  shipped   erin@example.com`;
+
+const samples: Record<string, string> = {
+  prose: proseSample, list: listSample, messy: messySample, contacts: contactsSample,
+  original: diffSampleOriginal, changed: diffSampleChanged, titles: titlesSample, replace: replaceSample,
+};
+
+export function sampleId(text: string) {
+  return Object.keys(samples).find((key) => samples[key] === text) ?? "";
+}
+
+export function sampleText(id: string) {
+  return Object.hasOwn(samples, id) ? samples[id] : undefined;
+}
+
+export function localizeSample(text: string, lang = locale()) {
+  if (lang === "en") return text;
+  // Keep the original layout for English and when a locale file is incomplete.
+  const key = text.replace(/\s+/g, " ").trim();
+  const translated = t(key);
+  return translated === key ? text : translated;
+}

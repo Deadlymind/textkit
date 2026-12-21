@@ -1,5 +1,7 @@
 "use client";
 
+import { locale, t } from "@/i18n";
+import { number, statistic } from "./presentation";
 import { useCallback, useMemo, useState } from "react";
 import { AtSign, Binary, Hash, Link2, Mail } from "lucide-react";
 import { defaultExtractOptions, type ExtractKind, type ExtractOptions } from "@/lib/text/extract";
@@ -39,8 +41,13 @@ export function ExtractTool() {
 
   let summary: string | null = null;
   if (result && text.length > 0) {
-    const found = `${result.total.toLocaleString("en-US")} ${noun[result.total === 1 ? 0 : 1]} found`;
-    summary = result.total === 0 ? `No ${noun[1]} found in this text.` : options.unique && result.items.length !== result.total ? `${found}, ${result.items.length.toLocaleString("en-US")} unique` : found;
+    const label = { emails: "Emails", urls: "URLs", numbers: "Numbers", hashtags: "Hashtags", mentions: "Mentions" }[options.kind];
+    const found = locale() === "en"
+      ? `${number(result.total)} ${noun[result.total === 1 ? 0 : 1]} found`
+      : statistic(label, result.total);
+    const unique = options.unique && result.items.length !== result.total;
+    summary = result.total === 0 ? t(`No ${noun[1]} found in this text.`) : unique
+      ? `${found}, ${t("{n} unique", { n: number(result.items.length) })}` : found;
   }
 
   return (

@@ -1,5 +1,8 @@
 "use client";
 
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { diagnostic, number } from "./presentation";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ClipboardPaste, Copy, CornerDownLeft, Download, FolderOpen, Send, Sparkles, X } from "lucide-react";
@@ -17,7 +20,7 @@ const DISPLAY_LIMIT = 300_000;
 /** Above this size the input box shows a read-only preview: a browser text box is slow with megabytes of text. */
 const EDIT_LIMIT = 1_000_000;
 
-const labelClass = "mr-auto font-mono text-[11px] font-medium tracking-wider text-muted-foreground uppercase";
+const labelClass = "me-auto font-mono text-[11px] font-medium tracking-wider text-muted-foreground uppercase";
 
 export function Panel({
   label,
@@ -81,7 +84,7 @@ export function InputPanel({
 }: {
   label?: string;
   value: string;
-  onChange: (value: string) => void;
+  onChange: (value: string, isSample?: boolean) => void;
   placeholder?: string;
   /** Example text loaded by the Sample button. */
   sample?: string;
@@ -89,6 +92,7 @@ export function InputPanel({
   editorClassName?: string;
 }) {
   const id = useId();
+  useLocale();
   const fileRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const large = value.length > EDIT_LIMIT;
@@ -98,7 +102,7 @@ export function InputPanel({
     const text = await readTextFile(file);
     if (text === null) return;
     onChange(text);
-    toast.success(`Opened ${file.name} (${formatBytes(file.size)})`);
+    toast.success(t("Opened {file} ({size})", { file: file.name, size: formatBytes(file.size) }));
   };
 
   return (
@@ -121,7 +125,7 @@ export function InputPanel({
             Open file
           </ActionButton>
           {sample ? (
-            <ActionButton icon={<Sparkles />} onClick={() => onChange(sample)}>
+            <ActionButton icon={<Sparkles />} onClick={() => onChange(sample, true)}>
               Sample
             </ActionButton>
           ) : null}
@@ -144,12 +148,12 @@ export function InputPanel({
       }
     >
       {large ? (
-        <p className="border-b bg-muted/50 px-3 py-2 text-xs text-muted-foreground" role="status">
-          Large text: {value.length.toLocaleString("en-US")} characters. The box shows the first {DISPLAY_LIMIT.toLocaleString("en-US")} and editing is off to keep
-          the page fast. The whole text is still processed. Clear it, paste or open a file to replace it.
+        <p translate="no" className="border-b bg-muted/50 px-3 py-2 text-xs text-muted-foreground" role="status">
+          {t("Large text: {total} characters. The box shows the first {limit} and editing is off to keep the page fast. The whole text is still processed. Clear it, paste or open a file to replace it.", { total: number(value.length), limit: number(DISPLAY_LIMIT) })}
         </p>
       ) : null}
       <textarea
+        dir="auto"
         id={id}
         value={large ? value.slice(0, DISPLAY_LIMIT) : value}
         readOnly={large}
@@ -219,7 +223,7 @@ export function SendMenu({
               key={tool.slug}
               onSelect={() => {
                 setWorkingText(getText());
-                toast.success(`Sent to ${tool.heading}`);
+                toast.success(t(`Sent to ${tool.heading}`));
                 router.push(toolHref(tool.slug));
               }}
             >
@@ -303,6 +307,7 @@ export function OutputPanel({
   editorClassName?: string;
 }) {
   const id = useId();
+  useLocale();
   const empty = value.length === 0;
   const clipped = value.length > DISPLAY_LIMIT;
   return (
@@ -333,18 +338,19 @@ export function OutputPanel({
       }
       footer={
         error ? (
-          <span className="text-destructive">{error}</span>
+          <span translate="no" className="text-destructive">{diagnostic(error)}</span>
         ) : clipped ? (
-          <span>
-            Showing the first {DISPLAY_LIMIT.toLocaleString("en-US")} of {value.length.toLocaleString("en-US")} characters. Copy and download include everything.
+          <span translate="no">
+            {t("Showing the first {limit} of {total} characters. Copy and download include everything.", { limit: number(DISPLAY_LIMIT), total: number(value.length) })}
             {summary ? <> · {summary}</> : null}
           </span>
         ) : (
-          (summary ?? null)
+          (summary ? <span translate="no">{summary}</span> : null)
         )
       }
     >
       <textarea
+        dir="auto"
         id={id}
         readOnly
         value={clipped ? value.slice(0, DISPLAY_LIMIT) : value}

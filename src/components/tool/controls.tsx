@@ -37,7 +37,7 @@ export function Segmented<T extends string>({
           key={option.value}
           value={option.value}
           title={option.title}
-          className="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:bg-input/60 [&_svg]:size-3.5"
+          className="inline-flex min-h-7 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium whitespace-normal text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm dark:data-[state=on]:bg-input/60 [&_svg]:size-3.5"
         >
           {option.label}
         </ToggleGroupPrimitive.Item>

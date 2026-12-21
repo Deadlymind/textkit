@@ -67,16 +67,16 @@ export function ToolPage({ slug, children }: { slug: ToolSlug; children: React.R
           </h2>
           <div className="mt-6 grid gap-x-8 gap-y-6 sm:grid-cols-2">
             {tool.details.map((detail) => (
-              <div key={detail.title} className="border-l-2 border-brand/50 pl-4">
+              <div key={detail.title} className="border-s-2 border-brand/50 ps-4">
                 <h3 className="font-medium">{detail.title}</h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{detail.body}</p>
               </div>
             ))}
-            <div className="border-l-2 border-brand/50 pl-4">
+            <div className="border-s-2 border-brand/50 ps-4">
               <h3 className="font-medium">What it can do</h3>
               <ul className="mt-2 flex flex-wrap gap-1.5">
                 {tool.features.map((feature) => (
-                  <li key={feature} className="rounded-md border bg-card px-2 py-0.5 font-mono text-xs text-muted-foreground">
+                  <li key={feature} className="max-w-full [overflow-wrap:anywhere] rounded-md border bg-card px-2 py-0.5 font-mono text-xs text-muted-foreground">
                     {feature}
                   </li>
                 ))}

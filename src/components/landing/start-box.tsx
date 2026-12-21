@@ -1,5 +1,7 @@
 "use client";
 
+import { locale, t } from "@/i18n";
+import { number, statistic } from "@/components/tool/presentation";
 import { useId, useMemo } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
@@ -30,11 +32,13 @@ export function StartBox() {
           Start with your text
         </label>
         <div className="flex items-center gap-3 font-mono text-xs text-muted-foreground">
-          <span className="tabular" aria-live="polite">
-            {counts ? `${counts.words.toLocaleString("en-US")} words · ${counts.characters.toLocaleString("en-US")} characters` : "Large text loaded"}
+          <span translate="no" className="tabular" aria-live="polite">
+            {!counts ? t("Large text loaded") : locale() === "en"
+              ? `${number(counts.words)} words · ${number(counts.characters)} characters`
+              : `${statistic("Words", counts.words)} · ${statistic("Characters", counts.characters)}`}
           </span>
           {text.length === 0 ? (
-            <button type="button" onClick={() => setText(proseSample)} className="rounded font-sans font-medium text-brand underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
+            <button type="button" onClick={() => setText(proseSample, true)} className="rounded font-sans font-medium text-brand underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
               Try a sample
             </button>
           ) : (
@@ -45,6 +49,7 @@ export function StartBox() {
         </div>
       </div>
       <textarea
+        dir="auto"
         id={id}
         value={text}
         onChange={(event) => setText(event.target.value)}
@@ -54,7 +59,7 @@ export function StartBox() {
       />
       <div className="border-t bg-muted/30 p-3">
         <div className="mb-2 flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
-          <ArrowRight className="size-3.5 text-brand" /> Then open it in
+          <ArrowRight className="size-3.5 text-brand rtl:rotate-180" /> Then open it in
         </div>
         <ul className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
           {tools.map((tool) => (
@@ -64,7 +69,7 @@ export function StartBox() {
                 className="flex items-center gap-2 rounded-lg border bg-background px-2.5 py-2 text-[13px] font-medium outline-none transition-colors hover:border-brand/60 hover:bg-brand-soft/50 focus-visible:ring-2 focus-visible:ring-ring dark:bg-input/20"
               >
                 <ToolIcon slug={tool.slug} className="size-4 shrink-0 text-brand" />
-                <span className="truncate">{tool.name}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{tool.name}</span>
               </Link>
             </li>
           ))}

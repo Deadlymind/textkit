@@ -32,6 +32,7 @@ export interface TextOutput {
   output: string;
   /** Extra detail a tool wants to report, such as a clamped repeat count. */
   note?: string;
+  limitedRepeats?: number;
 }
 
 interface Results {
@@ -79,7 +80,7 @@ function run(job: Job): Results[keyof Results] {
       return { output: reverseText(job.text, job.by) };
     case "repeat": {
       const { output, times } = repeatText(job.text, job.times, job.separator);
-      return { output, note: times < job.times && job.text ? `Stopped at ${times.toLocaleString("en-US")} repeats to keep the result under 10 million characters.` : undefined };
+      return { output, limitedRepeats: times < job.times && job.text ? times : undefined, note: times < job.times && job.text ? `Stopped at ${times.toLocaleString("en-US")} repeats to keep the result under 10 million characters.` : undefined };
     }
     case "truncate":
       return { output: truncateText(job.text, job.options) };

@@ -1,5 +1,7 @@
 "use client";
 
+import { locale, t } from "@/i18n";
+import { number } from "./presentation";
 import { toast } from "sonner";
 
 /** Largest file the tools will open. Bigger files would make the page itself sluggish. */
@@ -9,6 +11,11 @@ export const TEXT_FILE_ACCEPT =
   ".txt,.md,.markdown,.csv,.tsv,.json,.log,.html,.htm,.xml,.yaml,.yml,.srt,.vtt,.ini,.conf,.sql,.js,.ts,.css,.py,.rtf,text/*";
 
 export function formatBytes(bytes: number): string {
+  if (locale() !== "en") {
+    if (bytes < 1024) return `${number(bytes)} ${t("bytes")}`;
+    if (bytes < 1024 * 1024) return `${number(bytes / 1024, bytes < 10240 ? 1 : 0)} ${t("KB")}`;
+    return `${number(bytes / 1048576, 1)} ${t("MB")}`;
+  }
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10 * 1024 ? 1 : 0)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -17,20 +24,20 @@ export function formatBytes(bytes: number): string {
 /** Read a dropped or chosen file as text, with a friendly message when it cannot be used. */
 export async function readTextFile(file: File): Promise<string | null> {
   if (file.size > MAX_FILE_BYTES) {
-    toast.error(`${file.name} is ${formatBytes(file.size)}. The limit is ${formatBytes(MAX_FILE_BYTES)}.`);
+    toast.error(t("{file} is {size}. The limit is {limit}.", { file: file.name, size: formatBytes(file.size), limit: formatBytes(MAX_FILE_BYTES) }));
     return null;
   }
   try {
     const text = await file.text();
     // A NUL character means this is a binary file (an image, a PDF, a Word document…).
     if (text.slice(0, 4000).includes("\u0000")) {
-      toast.error(`${file.name} does not look like a text file.`);
+      toast.error(t("{file} does not look like a text file.", { file: file.name }));
       return null;
     }
     // Drop the byte order mark some editors add at the start of a file.
     return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   } catch {
-    toast.error(`Could not read ${file.name}.`);
+    toast.error(t("Could not read {file}.", { file: file.name }));
     return null;
   }
 }
@@ -84,7 +91,7 @@ export function downloadText(filename: string, text: string) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
-  toast.success(`Saved ${filename}`);
+  toast.success(t(`Saved ${filename}`));
 }
 
 /** A random 32-bit seed for the generators and the shuffle. */

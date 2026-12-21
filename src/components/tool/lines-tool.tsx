@@ -1,5 +1,7 @@
 "use client";
 
+import { locale, t } from "@/i18n";
+import { number, statistic } from "./presentation";
 import { useMemo, useState } from "react";
 import { Dices, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -37,15 +39,15 @@ export function LinesTool() {
   const { result, pending, error } = useJob(job);
   const sortChoice = sortChoices.find((c) => c.by === options.sortBy && c.descending === options.sortDescending)?.value ?? "none";
 
-  const summary = result
-    ? [
-        `${plural(result.linesIn, "line")} in, ${result.linesOut.toLocaleString("en-US")} out`,
-        result.duplicatesRemoved > 0 ? `${plural(result.duplicatesRemoved, "duplicate")} removed` : null,
-        result.emptyRemoved > 0 ? `${plural(result.emptyRemoved, "empty line")} removed` : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")
-    : null;
+  const summary = !result ? null : locale() !== "en" ? [
+    t("Lines in: {input} · Lines out: {output}", { input: number(result.linesIn), output: number(result.linesOut) }),
+    result.duplicatesRemoved ? statistic("Duplicates removed", result.duplicatesRemoved) : null,
+    result.emptyRemoved ? statistic("Empty lines removed", result.emptyRemoved) : null,
+  ].filter(Boolean).join(" · ") : [
+    `${plural(result.linesIn, "line")} in, ${number(result.linesOut)} out`,
+    result.duplicatesRemoved > 0 ? `${plural(result.duplicatesRemoved, "duplicate")} removed` : null,
+    result.emptyRemoved > 0 ? `${plural(result.emptyRemoved, "empty line")} removed` : null,
+  ].filter(Boolean).join(" · ");
 
   return (
     <div className="flex flex-col gap-4">

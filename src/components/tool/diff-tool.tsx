@@ -1,5 +1,7 @@
 "use client";
 
+import { locale, t } from "@/i18n";
+import { diagnostic, number, percent, statistic } from "./presentation";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { ArrowLeftRight, Columns2, Rows2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,7 +16,10 @@ import { useCompareText, useWorkingText } from "./text-store";
 type View = "split" | "inline";
 
 const PAGE = 1500;
-const number = (value: number) => value.toLocaleString("en-US");
+function marker(count: number, unit: "line" | "char") {
+  if (locale() === "en") return unit === "char" ? `${number(count)} unchanged characters` : `${number(count)} unchanged line${count === 1 ? "" : "s"}`;
+  return statistic(unit === "char" ? "Unchanged characters" : "Unchanged lines", count);
+}
 
 const delMark = "rounded-[3px] bg-del-strong text-foreground decoration-transparent";
 const insMark = "rounded-[3px] bg-add-strong text-foreground no-underline";
@@ -39,8 +44,8 @@ const gutter = "tabular w-11 select-none px-1.5 py-px text-right align-top font-
 function SkipRow({ count, span }: { count: number; span: number }) {
   return (
     <tr>
-      <td colSpan={span} className="border-y bg-muted/50 px-3 py-1 text-center font-mono text-xs text-muted-foreground">
-        ⋯ {number(count)} unchanged line{count === 1 ? "" : "s"} ⋯
+      <td translate="no" colSpan={span} className="border-y bg-muted/50 px-3 py-1 text-center font-mono text-xs text-muted-foreground">
+        ⋯ {marker(count, "line")} ⋯
       </td>
     </tr>
   );
@@ -48,7 +53,7 @@ function SkipRow({ count, span }: { count: number; span: number }) {
 
 function SplitRows({ rows }: { rows: DiffRow[] }) {
   return (
-    <table className="w-full min-w-[40rem] table-fixed border-collapse">
+    <table dir="ltr" className="w-full min-w-[40rem] table-fixed border-collapse">
       <caption className="sr-only">Line by line comparison, original on the left and changed text on the right</caption>
       <colgroup>
         <col className="w-11" />
@@ -72,12 +77,12 @@ function SplitRows({ rows }: { rows: DiffRow[] }) {
           const changed = row.t !== "equal";
           return (
             <tr key={i}>
-              <td className={cn(gutter, changed && hasA && "bg-del-soft text-del", !hasA && "bg-gap")}>{hasA ? row.an : ""}</td>
-              <td translate="no" className={cn(cell, changed && hasA && "bg-del-soft", !hasA && "bg-gap")}>
+              <td className={cn(gutter, changed && hasA && "bg-del-soft text-del", !hasA && "bg-gap")}>{hasA ? number(row.an) : ""}</td>
+              <td dir="auto" translate="no" className={cn(cell, changed && hasA && "bg-del-soft", !hasA && "bg-gap")}>
                 {hasA ? <Detail parts={row.t === "change" ? row.parts : undefined} side="a" fallback={row.a} /> : null}
               </td>
-              <td className={cn(gutter, "border-l", changed && hasB && "bg-add-soft text-add", !hasB && "bg-gap")}>{hasB ? row.bn : ""}</td>
-              <td translate="no" className={cn(cell, changed && hasB && "bg-add-soft", !hasB && "bg-gap")}>
+              <td className={cn(gutter, "border-l", changed && hasB && "bg-add-soft text-add", !hasB && "bg-gap")}>{hasB ? number(row.bn) : ""}</td>
+              <td dir="auto" translate="no" className={cn(cell, changed && hasB && "bg-add-soft", !hasB && "bg-gap")}>
                 {hasB ? <Detail parts={row.t === "change" ? row.parts : undefined} side="b" fallback={row.b} /> : null}
               </td>
             </tr>
@@ -91,17 +96,17 @@ function SplitRows({ rows }: { rows: DiffRow[] }) {
 function InlineRows({ rows }: { rows: DiffRow[] }) {
   const line = (key: string, kind: "equal" | "delete" | "insert", an: number | undefined, bn: number | undefined, content: ReactNode) => (
     <tr key={key}>
-      <td className={cn(gutter, kind === "delete" && "bg-del-soft text-del", kind === "insert" && "bg-add-soft text-add")}>{an ?? ""}</td>
-      <td className={cn(gutter, kind === "delete" && "bg-del-soft text-del", kind === "insert" && "bg-add-soft text-add")}>{bn ?? ""}</td>
+      <td className={cn(gutter, kind === "delete" && "bg-del-soft text-del", kind === "insert" && "bg-add-soft text-add")}>{an === undefined ? "" : number(an)}</td>
+      <td className={cn(gutter, kind === "delete" && "bg-del-soft text-del", kind === "insert" && "bg-add-soft text-add")}>{bn === undefined ? "" : number(bn)}</td>
       <td className={cn("w-5 select-none py-px text-center font-mono text-[13px] leading-[1.55]", kind === "delete" && "bg-del-soft text-del", kind === "insert" && "bg-add-soft text-add")}>
         {kind === "delete" ? "−" : kind === "insert" ? "+" : ""}
         <span className="sr-only">{kind === "delete" ? "Removed" : kind === "insert" ? "Added" : ""}</span>
       </td>
-      <td translate="no" className={cn(cell, kind === "delete" && "bg-del-soft", kind === "insert" && "bg-add-soft")}>{content}</td>
+      <td dir="auto" translate="no" className={cn(cell, kind === "delete" && "bg-del-soft", kind === "insert" && "bg-add-soft")}>{content}</td>
     </tr>
   );
   return (
-    <table className="w-full table-fixed border-collapse">
+    <table dir="ltr" className="w-full table-fixed border-collapse">
       <caption className="sr-only">Line by line comparison with removed and added lines in one column</caption>
       <colgroup>
         <col className="w-11" />
@@ -131,8 +136,9 @@ const flow = "p-3 font-mono text-[13px] leading-[1.7] break-words whitespace-pre
 
 function FlowParts({ parts, side }: { parts: DiffPart[]; side: "a" | "b" | "both" }) {
   return (
-    <div translate="no" className={flow}>
+    <div dir="auto" translate="no" className={flow}>
       {parts.map((part, i) => {
+        if (part.hiddenCharacters) return <Fragment key={i}>{`\n⋯ ${marker(part.hiddenCharacters, "char")} ⋯\n`}</Fragment>;
         if (part.t === 0) return <Fragment key={i}>{side === "a" ? part.a : (part.b ?? part.a)}</Fragment>;
         if (part.t === -1) return side !== "b" ? <del key={i} className={delMark}>{part.a}</del> : null;
         return side !== "a" ? <ins key={i} className={insMark}>{part.b}</ins> : null;
@@ -147,8 +153,8 @@ function DiffView({ result, view }: { result: DiffResult; view: View }) {
   const more =
     total > shown ? (
       <div className="flex items-center justify-center gap-3 border-t bg-muted/40 p-3 text-sm">
-        <span className="text-muted-foreground">
-          Showing {number(shown)} of {number(total)} {result.rows ? "rows" : "pieces"}.
+        <span translate="no" className="text-muted-foreground">
+          {t(result.rows ? "Showing {shown} of {total} rows." : "Showing {shown} of {total} pieces.", { shown: number(shown), total: number(total) })}
         </span>
         <Button type="button" variant="outline" size="sm" onClick={() => setShown((n) => n + PAGE * 2)}>
           Show more
@@ -199,6 +205,7 @@ export function DiffTool() {
   const { result, pending, error } = useJob(job);
   const bothEmpty = original.length === 0 && changed.length === 0;
   const unit = (n: number) => `${number(n)} ${units[options.mode][n === 1 ? 0 : 1]}`;
+  const measurement = t({ line: "Lines", word: "Words", char: "Characters" }[options.mode]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -237,8 +244,8 @@ export function DiffTool() {
               variant="outline"
               size="sm"
               onClick={() => {
-                setOriginal(diffSampleOriginal);
-                setChanged(diffSampleChanged);
+                setOriginal(diffSampleOriginal, true);
+                setChanged(diffSampleChanged, true);
               }}
             >
               Load a sample
@@ -265,16 +272,17 @@ export function DiffTool() {
             Differences <Working pending={pending} />
           </span>
         }
-        actions={<ResultActions getText={() => (result ? formatDiff(result) : "")} filename="textkit-diff.txt" current="text-diff" disabled={!result || bothEmpty} />}
+        actions={<ResultActions getText={() => (result ? formatDiff(result, marker) : "")} filename="textkit-diff.txt" current="text-diff" disabled={!result || bothEmpty} />}
         footer={
           error ? (
-            <span className="text-destructive">{error}</span>
+            <span translate="no" className="text-destructive">{diagnostic(error)}</span>
           ) : result && !bothEmpty ? (
             <span className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-live="polite">
-              <span className="font-medium text-add">+ {unit(result.stats.added)} added</span>
-              <span className="font-medium text-del">− {unit(result.stats.removed)} removed</span>
-              <span>{unit(result.stats.unchanged)} unchanged</span>
-              <span>{result.stats.similarity.toFixed(result.stats.similarity === 100 ? 0 : 1)}% alike</span>
+              {locale() !== "en" ? <span translate="no">{measurement}</span> : null}
+              <span translate="no" className="font-medium text-add">+ {locale() === "en" ? `${unit(result.stats.added)} added` : statistic("Added", result.stats.added)}</span>
+              <span translate="no" className="font-medium text-del">− {locale() === "en" ? `${unit(result.stats.removed)} removed` : statistic("Removed", result.stats.removed)}</span>
+              <span translate="no">{locale() === "en" ? `${unit(result.stats.unchanged)} unchanged` : statistic("Unchanged", result.stats.unchanged)}</span>
+              <span translate="no">{t("{percent} alike", { percent: percent(result.stats.similarity, result.stats.similarity === 100 ? 0 : 1) })}</span>
               {result.approximate ? <span>These texts are too different to line up in detail, so the middle is shown as one replaced block.</span> : null}
             </span>
           ) : null
@@ -285,8 +293,8 @@ export function DiffTool() {
         ) : result.identical ? (
           <p className="p-4 text-sm">
             <span className="font-medium text-add">No differences.</span>{" "}
-            <span className="text-muted-foreground">
-              The two texts are the same{options.ignoreCase || options.ignoreWhitespace ? " with the current ignore settings" : ""}.
+            <span translate="no" className="text-muted-foreground">
+              {t(options.ignoreCase || options.ignoreWhitespace ? "The two texts are the same with the current ignore settings." : "The two texts are the same.")}
             </span>
           </p>
         ) : (

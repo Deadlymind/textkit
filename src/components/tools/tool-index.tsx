@@ -1,5 +1,8 @@
 "use client";
 
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { number } from "@/components/tool/presentation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Search, X } from "lucide-react";
@@ -7,9 +10,9 @@ import { ToolIcon } from "@/components/tool/tool-icon";
 import { toolHref, tools, type ToolInfo } from "@/lib/tools";
 import { cn } from "@/lib/utils";
 
-const normalise = (value: string) =>
+const normalise = (value: string, lang: string) =>
   value
-    .toLowerCase()
+    .toLocaleLowerCase(lang)
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[_-]+/g, " ")
@@ -22,14 +25,21 @@ interface Hit {
   matched: Set<string>;
 }
 
-function search(query: string): Hit[] {
-  const terms = normalise(query).split(/\s+/).filter(Boolean);
+const searchHints: Record<string, string[]> = {
+  "line-tools": ["Sort"],
+  "find-replace": ["Find"],
+  "text-cleaner": ["Strip emoji"],
+};
+
+function search(query: string, lang: string): Hit[] {
+  const terms = normalise(query, lang).split(/\s+/).filter(Boolean);
   if (terms.length === 0) return tools.map((tool) => ({ tool, score: 0, matched: new Set<string>() }));
   const hits: Hit[] = [];
   for (const tool of tools) {
-    const name = normalise(`${tool.name} ${tool.heading}`);
-    const features = tool.features.map((f) => [f, normalise(f)] as const);
-    const rest = normalise(`${tool.summary} ${tool.title} ${tool.keywords.join(" ")}`);
+    const name = normalise(`${tool.name} ${tool.heading} ${t(tool.name)} ${t(tool.heading)}`, lang);
+    const features = tool.features.map((f) => [f, normalise(`${f} ${t(f)}`, lang)] as const);
+    const hints = (searchHints[tool.slug] ?? []).map((hint) => t(hint)).join(" ");
+    const rest = normalise(`${tool.summary} ${tool.title} ${tool.keywords.join(" ")} ${t(tool.summary)} ${t(tool.title)} ${t(tool.intro)} ${hints}`, lang);
     const matched = new Set<string>();
     let score = 0;
     let all = true;
@@ -61,7 +71,8 @@ function search(query: string): Hit[] {
 export function ToolIndex({ autoFocus = false }: { autoFocus?: boolean }) {
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
-  const hits = useMemo(() => search(query), [query]);
+  const lang = useLocale();
+  const hits = useMemo(() => search(query, lang), [query, lang]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -117,17 +128,17 @@ export function ToolIndex({ autoFocus = false }: { autoFocus?: boolean }) {
           )}
         </div>
       </div>
-      <p className="mt-3 text-sm text-muted-foreground" role="status">
+      <p translate="no" className="mt-3 text-sm text-muted-foreground break-words" role="status">
         {query.trim() === ""
-          ? `${tools.length} tools, ${tools.reduce((n, t) => n + t.features.length, 0)} things they can do.`
+          ? t(`${tools.length} tools, ${tools.reduce((n, t) => n + t.features.length, 0)} things they can do.`)
           : hits.length === 0
-            ? "Nothing matches that search."
-            : `${hits.length} tool${hits.length === 1 ? "" : "s"} match${hits.length === 1 ? "es" : ""} “${query.trim()}”.`}
+            ? t("Nothing matches that search.")
+            : t(hits.length === 1 ? "{n} tool matches “{query}”." : "{n} tools match “{query}”.", { n: number(hits.length), query: query.trim() })}
       </p>
 
       {hits.length === 0 ? (
         <div className="mt-6 rounded-xl border border-dashed p-8 text-center">
-          <p className="font-medium">No tool for “{query.trim()}” yet</p>
+          <p className="font-medium break-words">No tool for “<bdi translate="no">{query.trim()}</bdi>” yet</p>
           <p className="mt-1 text-sm text-muted-foreground">Try a simpler word such as “sort”, “count”, “replace” or “emoji”.</p>
           <button type="button" onClick={() => setQuery("")} className="mt-4 text-sm font-medium text-brand underline-offset-4 hover:underline">
             Show all tools
@@ -156,14 +167,14 @@ export function ToolIndex({ autoFocus = false }: { autoFocus?: boolean }) {
                       <li
                         key={feature}
                         className={cn(
-                          "rounded-md border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground",
+                          "max-w-full [overflow-wrap:anywhere] rounded-md border px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground",
                           matched.has(feature) && "border-brand/50 bg-brand-soft text-foreground",
                         )}
                       >
                         {feature}
                       </li>
                     ))}
-                    {features.length > 7 ? <li className="px-1 py-0.5 font-mono text-[11px] text-muted-foreground">+{features.length - 7} more</li> : null}
+                    {features.length > 7 ? <li className="px-1 py-0.5 font-mono text-[11px] text-muted-foreground">+{number(features.length - 7)} more</li> : null}
                   </ul>
                 </Link>
               </li>

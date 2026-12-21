@@ -70,7 +70,7 @@ export default function HomePage() {
             <div className="mt-8 flex flex-wrap gap-3">
               <Button asChild size="lg" className="h-11 px-5 text-[15px]">
                 <Link href="/tools/">
-                  Browse all tools <ArrowRight />
+                  Browse all tools <ArrowRight className="rtl:rotate-180" />
                 </Link>
               </Button>
               <Button asChild size="lg" variant="outline" className="h-11 px-5 text-[15px]">
@@ -91,7 +91,7 @@ export default function HomePage() {
             </h2>
           </div>
           <Link href="/tools/" className="inline-flex items-center gap-1 text-sm font-medium text-brand underline-offset-4 hover:underline">
-            Search the tools <ArrowRight className="size-4" />
+            Search the tools <ArrowRight className="size-4 rtl:rotate-180" />
           </Link>
         </div>
         <ul className="mt-8 grid gap-px overflow-hidden rounded-2xl border bg-border sm:grid-cols-2 lg:grid-cols-3">
@@ -156,7 +156,7 @@ export default function HomePage() {
               </div>
               <p className="mt-3 text-sm text-muted-foreground">{item.note}</p>
               {index < chain.length - 1 ? (
-                <ArrowRight className="absolute top-1/2 -right-3 z-10 hidden size-5 -translate-y-1/2 rounded-full border bg-background p-0.5 text-brand md:block" aria-hidden="true" />
+                <ArrowRight className="absolute top-1/2 -end-3 z-10 hidden size-5 rtl:rotate-180 -translate-y-1/2 rounded-full border bg-background p-0.5 text-brand md:block" aria-hidden="true" />
               ) : null}
             </li>
           ))}
@@ -173,7 +173,7 @@ export default function HomePage() {
             <p className="mt-4 text-muted-foreground">The short answers. The FAQ page has the rest.</p>
             <Button asChild variant="outline" className="mt-6">
               <Link href="/faq/">
-                Read the FAQ <ArrowRight />
+                Read the FAQ <ArrowRight className="rtl:rotate-180" />
               </Link>
             </Button>
           </div>

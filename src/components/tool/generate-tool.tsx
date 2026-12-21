@@ -1,5 +1,7 @@
 "use client";
 
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { useCallback, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,6 +23,7 @@ const modes: { value: Mode; label: string }[] = [
 ];
 
 export function GenerateTool() {
+  const lang = useLocale();
   const [text, setText] = useWorkingText();
   const [mode, setMode] = useState<Mode>("lorem");
   const [lorem, setLorem] = useState<LoremOptions>(defaultLoremOptions);
@@ -33,8 +36,10 @@ export function GenerateTool() {
   const job = useMemo<Extract<Job, { tool: "lorem" | "slug" | "random" }>>(() => {
     if (mode === "lorem") return { tool: "lorem", options: lorem };
     if (mode === "slug") return { tool: "slug", text, options: slug };
-    return { tool: "random", options: random };
-  }, [mode, lorem, slug, random, text]);
+    if (lang === "en" || random.kind !== "words") return { tool: "random", options: random };
+    const vocabulary = t("sky river garden forest sun moon book music sea light tree road house star mountain rain flower wind cloud bird window stone sand night boat bridge apple leaf water day train city").toLocaleLowerCase(lang).split(/\s+/);
+    return { tool: "random", options: { ...random, language: lang, vocabulary } };
+  }, [mode, lorem, slug, random, text, lang]);
   const { result, pending, error } = useJob(job);
   const output = result?.output ?? "";
 
@@ -71,7 +76,7 @@ export function GenerateTool() {
               <NumberField className="w-28" label="How many" value={lorem.count} min={1} max={loremLimits[lorem.unit]} onChange={(count) => setLorem((o) => ({ ...o, count }))} />
               <div className="flex flex-col gap-2 pb-1">
                 <Check checked={lorem.startWithLorem} onChange={(startWithLorem) => setLorem((o) => ({ ...o, startWithLorem }))} label="Start with “Lorem ipsum dolor sit amet”" />
-                <Check checked={lorem.html} onChange={(html) => setLorem((o) => ({ ...o, html }))} label={<>Wrap paragraphs in <code className="font-mono text-[13px]">&lt;p&gt;</code> tags</>} />
+                <Check checked={lorem.html} onChange={(html) => setLorem((o) => ({ ...o, html }))} label={<span translate="no">{t("Wrap paragraphs in <p> tags")}</span>} />
               </div>
               <Button type="button" variant="outline" className="ml-auto" onClick={() => setLorem((o) => ({ ...o, seed: freshSeed() }))}>
                 <RefreshCw /> New text

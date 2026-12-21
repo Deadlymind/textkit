@@ -1,5 +1,7 @@
 "use client";
 
+import { t } from "@/i18n";
+import { number } from "./presentation";
 import { useCallback, useMemo, useState } from "react";
 import type { Job } from "@/lib/text/engine";
 import { defaultTruncateOptions, defaultWrapOptions, repeatLimits, type ReverseBy, type TruncateOptions, type WrapOptions } from "@/lib/text/transform";
@@ -128,7 +130,7 @@ export function TransformTool() {
       </Options>
       <div className="grid gap-4 lg:grid-cols-2">
         <InputPanel value={text} onChange={setText} sample={proseSample} />
-        <OutputPanel value={result?.output ?? ""} pending={pending} error={error} filename={`textkit-${mode}.txt`} current="text-transform" summary={result?.note ?? null} />
+        <OutputPanel value={result?.output ?? ""} pending={pending} error={error} filename={`textkit-${mode}.txt`} current="text-transform" summary={result?.limitedRepeats === undefined ? null : t("Stopped at {n} repeats to keep the result under 10 million characters.", { n: number(result.limitedRepeats) })} />
       </div>
     </div>
   );
