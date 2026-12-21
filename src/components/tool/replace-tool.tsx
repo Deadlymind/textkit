@@ -84,7 +84,7 @@ export function ReplaceTool() {
                   <span aria-hidden="true">L</span>
                   {match.line}
                 </span>
-                <span className="min-w-0 flex-1 font-mono text-[13px] leading-relaxed break-all whitespace-pre-wrap">
+                <span translate="no" className="min-w-0 flex-1 font-mono text-[13px] leading-relaxed break-all whitespace-pre-wrap">
                   <span className="text-muted-foreground">{match.before}</span>
                   <del className="rounded-sm bg-del-strong/70 px-0.5 text-foreground decoration-del/70">{match.match || "∅"}</del>
                   <ArrowRight className="mx-1 inline size-3 text-muted-foreground" aria-label="becomes" />

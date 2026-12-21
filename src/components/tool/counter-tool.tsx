@@ -97,7 +97,7 @@ export function CounterTool() {
             <dt className="text-muted-foreground">Average word length</dt>
             <dd className="tabular text-right font-mono text-[13px]">{(stats?.averageWordLength ?? 0).toFixed(1)}</dd>
             <dt className="text-muted-foreground">Longest word</dt>
-            <dd className="truncate text-right font-mono text-[13px]" title={stats?.longestWord}>{stats?.longestWord || "–"}</dd>
+            <dd className="truncate text-right font-mono text-[13px]" translate="no" title={stats?.longestWord}>{stats?.longestWord || "–"}</dd>
             <dt className="text-muted-foreground">Size as UTF-8</dt>
             <dd className="tabular text-right font-mono text-[13px]">{number(stats?.bytes ?? 0)} bytes</dd>
           </dl>
@@ -177,7 +177,7 @@ export function CounterTool() {
               <tbody>
                 {stats.keywords.map((row) => (
                   <tr key={row.term} className="border-b border-border/60 last:border-0">
-                    <td className="max-w-0 truncate px-3 py-1.5 font-mono text-[13px]">{row.term}</td>
+                    <td translate="no" className="max-w-0 truncate px-3 py-1.5 font-mono text-[13px]">{row.term}</td>
                     <td className="tabular px-3 py-1.5 text-right font-mono text-[13px]">{number(row.count)}</td>
                     <td className="px-3 py-1.5">
                       <div className="flex items-center gap-2">

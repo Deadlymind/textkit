@@ -73,11 +73,11 @@ function SplitRows({ rows }: { rows: DiffRow[] }) {
           return (
             <tr key={i}>
               <td className={cn(gutter, changed && hasA && "bg-del-soft text-del", !hasA && "bg-gap")}>{hasA ? row.an : ""}</td>
-              <td className={cn(cell, changed && hasA && "bg-del-soft", !hasA && "bg-gap")}>
+              <td translate="no" className={cn(cell, changed && hasA && "bg-del-soft", !hasA && "bg-gap")}>
                 {hasA ? <Detail parts={row.t === "change" ? row.parts : undefined} side="a" fallback={row.a} /> : null}
               </td>
               <td className={cn(gutter, "border-l", changed && hasB && "bg-add-soft text-add", !hasB && "bg-gap")}>{hasB ? row.bn : ""}</td>
-              <td className={cn(cell, changed && hasB && "bg-add-soft", !hasB && "bg-gap")}>
+              <td translate="no" className={cn(cell, changed && hasB && "bg-add-soft", !hasB && "bg-gap")}>
                 {hasB ? <Detail parts={row.t === "change" ? row.parts : undefined} side="b" fallback={row.b} /> : null}
               </td>
             </tr>
@@ -97,7 +97,7 @@ function InlineRows({ rows }: { rows: DiffRow[] }) {
         {kind === "delete" ? "−" : kind === "insert" ? "+" : ""}
         <span className="sr-only">{kind === "delete" ? "Removed" : kind === "insert" ? "Added" : ""}</span>
       </td>
-      <td className={cn(cell, kind === "delete" && "bg-del-soft", kind === "insert" && "bg-add-soft")}>{content}</td>
+      <td translate="no" className={cn(cell, kind === "delete" && "bg-del-soft", kind === "insert" && "bg-add-soft")}>{content}</td>
     </tr>
   );
   return (
@@ -131,7 +131,7 @@ const flow = "p-3 font-mono text-[13px] leading-[1.7] break-words whitespace-pre
 
 function FlowParts({ parts, side }: { parts: DiffPart[]; side: "a" | "b" | "both" }) {
   return (
-    <div className={flow}>
+    <div translate="no" className={flow}>
       {parts.map((part, i) => {
         if (part.t === 0) return <Fragment key={i}>{side === "a" ? part.a : (part.b ?? part.a)}</Fragment>;
         if (part.t === -1) return side !== "b" ? <del key={i} className={delMark}>{part.a}</del> : null;
