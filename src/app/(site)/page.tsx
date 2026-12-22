@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Cpu, FileText, ShieldCheck, Workflow } from "lucide-react";
 import { StartBox } from "@/components/landing/start-box";
+import { LocalizedCopy } from "@/components/localized-copy";
 import { ToolIcon } from "@/components/tool/tool-icon";
 import { Button } from "@/components/ui/button";
 import { faqs } from "@/lib/faq";
@@ -60,7 +61,7 @@ export default function HomePage() {
               <span className="size-1.5 rounded-full bg-brand" /> {tools.length} tools · free · no sign-up
             </p>
             <h1 className="mt-5 text-[3.25rem] leading-[0.98] tracking-tight sm:text-7xl">
-              Every little job you do to <em className="text-brand">text</em>
+              <LocalizedCopy text="Every little job you do to text" highlight="text" />
               <span className="caret" aria-hidden="true" />
             </h1>
             <p className="mt-6 max-w-xl text-lg text-muted-foreground">
@@ -141,8 +142,10 @@ export default function HomePage() {
           One result becomes the next input
         </h2>
         <p className="mt-4 max-w-2xl text-muted-foreground">
-          Every result has a <span className="font-medium text-foreground">Send to</span> button. A typical three-step job, such as building a
-          mailing list out of a forwarded email thread, takes three clicks.
+          <LocalizedCopy
+            text="Every result has a Send to button. A typical three-step job, such as building a mailing list out of a forwarded email thread, takes three clicks."
+            highlight="Send to"
+          />
         </p>
         <ol className="mt-8 grid gap-4 md:grid-cols-3">
           {chain.map((item, index) => (

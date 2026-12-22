@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { ToggleGroup as ToggleGroupPrimitive } from "radix-ui";
+import { t } from "@/i18n";
 import { caseList, type CaseId } from "@/lib/text/case";
 import { Options } from "./controls";
 import { useJob } from "./engine-client";
@@ -39,16 +40,17 @@ export function CaseTool() {
             <ToggleGroupPrimitive.Item
               key={c.id}
               value={c.id}
-              title={c.hint}
-              className="rounded-lg border bg-background px-2.5 py-2 text-left font-mono text-[13px] outline-none transition-colors hover:border-brand/50 hover:bg-brand-soft/40 focus-visible:ring-2 focus-visible:ring-ring data-[state=on]:border-brand data-[state=on]:bg-brand-soft data-[state=on]:font-semibold dark:bg-input/20"
+              translate="no"
+              title={t(c.hint)}
+              className="min-w-0 rounded-lg border bg-background px-2.5 py-2 text-start font-mono text-[13px] [overflow-wrap:anywhere] outline-none transition-colors hover:border-brand/50 hover:bg-brand-soft/40 focus-visible:ring-2 focus-visible:ring-ring data-[state=on]:border-brand data-[state=on]:bg-brand-soft data-[state=on]:font-semibold dark:bg-input/20"
             >
-              {c.label}
+              {t(c.label)}
             </ToggleGroupPrimitive.Item>
           ))}
         </ToggleGroupPrimitive.Root>
         {info ? (
-          <p className="mt-3 text-sm text-muted-foreground">
-            <span className="font-medium text-foreground">{info.name}.</span> {info.hint}.
+          <p translate="no" className="mt-3 text-sm text-muted-foreground">
+            <span className="font-medium text-foreground">{t(info.name)}</span> · {t(info.hint)}
           </p>
         ) : null}
       </Options>

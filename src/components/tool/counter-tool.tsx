@@ -9,7 +9,7 @@ import { useJob } from "./engine-client";
 import { InputPanel, Panel, ResultActions, Working } from "./panels";
 import { proseSample } from "./samples";
 import { useWorkingText } from "./text-store";
-import { diagnostic, duration, number, percent, statistic } from "./presentation";
+import { byteCount, diagnostic, duration, number, percent, statistic } from "./presentation";
 
 function report(stats: TextStats): string {
   const rows: [string, string][] = [
@@ -22,7 +22,7 @@ function report(stats: TextStats): string {
     ["Unique words", number(stats.uniqueWords)],
     ["Average word length", number(stats.averageWordLength, 1)],
     ["Longest word", stats.longestWord || "-"],
-    ["Size (UTF-8)", `${number(stats.bytes)} ${t("bytes")}`],
+    ["Size (UTF-8)", byteCount(stats.bytes)],
     ["Reading time", duration(stats.readingSeconds)],
     ["Speaking time", duration(stats.speakingSeconds)],
   ];
@@ -100,7 +100,7 @@ export function CounterTool() {
             <dt className="text-muted-foreground">Longest word</dt>
             <dd className="truncate text-right font-mono text-[13px]" translate="no" title={stats?.longestWord}>{stats?.longestWord || "–"}</dd>
             <dt className="text-muted-foreground">Size as UTF-8</dt>
-            <dd translate="no" className="tabular text-right font-mono text-[13px]">{number(stats?.bytes ?? 0)} {t("bytes")}</dd>
+            <dd translate="no" className="tabular text-right font-mono text-[13px]">{byteCount(stats?.bytes ?? 0)}</dd>
           </dl>
         </Panel>
 

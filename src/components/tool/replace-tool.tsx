@@ -4,6 +4,7 @@ import { locale, t } from "@/i18n";
 import { diagnostic, number, statistic } from "./presentation";
 import { useMemo, useState } from "react";
 import { ArrowRight } from "lucide-react";
+import { LocalizedCopy } from "@/components/localized-copy";
 import { defaultReplaceOptions, type ReplaceOptions } from "@/lib/text/replace";
 import { Check, Options, TextField } from "./controls";
 import { useJob } from "./engine-client";
@@ -48,11 +49,7 @@ export function ReplaceTool() {
             checked={options.regex || options.escapes}
             disabled={options.regex}
             onChange={(escapes) => set({ escapes })}
-            label={
-              <>
-                Read <code className="font-mono text-[13px]">\n</code> and <code className="font-mono text-[13px]">\t</code> as line break and tab
-              </>
-            }
+            label={<LocalizedCopy text="Read \n and \t as line break and tab" />}
           />
         </div>
       </Options>

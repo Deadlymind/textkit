@@ -4,6 +4,7 @@ import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { useCallback, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
+import { LocalizedCopy } from "@/components/localized-copy";
 import { Button } from "@/components/ui/button";
 import type { Job } from "@/lib/text/engine";
 import { defaultLoremOptions, defaultRandomOptions, defaultSlugOptions, loremLimits, randomLimits, type LoremOptions, type RandomOptions, type SlugOptions } from "@/lib/text/generate";
@@ -76,7 +77,7 @@ export function GenerateTool() {
               <NumberField className="w-28" label="How many" value={lorem.count} min={1} max={loremLimits[lorem.unit]} onChange={(count) => setLorem((o) => ({ ...o, count }))} />
               <div className="flex flex-col gap-2 pb-1">
                 <Check checked={lorem.startWithLorem} onChange={(startWithLorem) => setLorem((o) => ({ ...o, startWithLorem }))} label="Start with “Lorem ipsum dolor sit amet”" />
-                <Check checked={lorem.html} onChange={(html) => setLorem((o) => ({ ...o, html }))} label={<span translate="no">{t("Wrap paragraphs in <p> tags")}</span>} />
+                <Check checked={lorem.html} onChange={(html) => setLorem((o) => ({ ...o, html }))} label={<LocalizedCopy text="Wrap paragraphs in &lt;p&gt; tags" />} />
               </div>
               <Button type="button" variant="outline" className="ml-auto" onClick={() => setLorem((o) => ({ ...o, seed: freshSeed() }))}>
                 <RefreshCw /> New text

@@ -4,6 +4,7 @@ import { locale, t } from "@/i18n";
 import { number, statistic } from "./presentation";
 import { useMemo, useState } from "react";
 import { Dices, RotateCcw } from "lucide-react";
+import { LocalizedCopy } from "@/components/localized-copy";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { defaultLineOptions, type LineOptions, type SortBy } from "@/lib/text/lines";
@@ -160,7 +161,7 @@ export function LinesTool() {
         </div>
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
           <p className="text-xs text-muted-foreground">
-            Steps run in order, 1 to 4. In the text boxes, <code className="font-mono">\n</code> means a line break and <code className="font-mono">\t</code> a tab.
+            <LocalizedCopy text="Steps run in order, 1 to 4. In the text boxes, \n means a line break and \t a tab." />
           </p>
           <Button type="button" variant="ghost" size="sm" onClick={() => setOptions(defaultLineOptions)}>
             <RotateCcw /> Switch everything off

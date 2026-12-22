@@ -1,7 +1,7 @@
 "use client";
 
 import { locale, t } from "@/i18n";
-import { number } from "./presentation";
+import { byteCount, number } from "./presentation";
 import { toast } from "sonner";
 
 /** Largest file the tools will open. Bigger files would make the page itself sluggish. */
@@ -12,7 +12,7 @@ export const TEXT_FILE_ACCEPT =
 
 export function formatBytes(bytes: number): string {
   if (locale() !== "en") {
-    if (bytes < 1024) return `${number(bytes)} ${t("bytes")}`;
+    if (bytes < 1024) return byteCount(bytes);
     if (bytes < 1024 * 1024) return `${number(bytes / 1024, bytes < 10240 ? 1 : 0)} ${t("KB")}`;
     return `${number(bytes / 1048576, 1)} ${t("MB")}`;
   }

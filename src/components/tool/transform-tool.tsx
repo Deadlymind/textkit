@@ -4,6 +4,7 @@ import { t } from "@/i18n";
 import { number } from "./presentation";
 import { useCallback, useMemo, useState } from "react";
 import type { Job } from "@/lib/text/engine";
+import { LocalizedCopy } from "@/components/localized-copy";
 import { defaultTruncateOptions, defaultWrapOptions, repeatLimits, type ReverseBy, type TruncateOptions, type WrapOptions } from "@/lib/text/transform";
 import { Check, Field, NumberField, Options, Segmented, TextField } from "./controls";
 import { useJob } from "./engine-client";
@@ -73,7 +74,7 @@ export function TransformTool() {
           {mode === "repeat" ? (
             <>
               <NumberField className="w-32" label="Number of copies" value={repeat.times} min={1} max={repeatLimits.times} onChange={(times) => setRepeat((o) => ({ ...o, times }))} />
-              <TextField className="w-40" label="Put between copies" value={repeat.separator} onChange={(separator) => setRepeat((o) => ({ ...o, separator }))} placeholder="Nothing" hint={<><code className="font-mono">\n</code> is a line break</>} />
+              <TextField className="w-40" label="Put between copies" value={repeat.separator} onChange={(separator) => setRepeat((o) => ({ ...o, separator }))} placeholder="Nothing" hint={<LocalizedCopy text="\n is a line break" />} />
             </>
           ) : null}
           {mode === "truncate" ? (

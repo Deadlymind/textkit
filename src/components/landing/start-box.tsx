@@ -27,14 +27,14 @@ export function StartBox() {
 
   return (
     <div className="overflow-hidden rounded-2xl border bg-card shadow-lg shadow-brand/5">
-      <div className="flex items-center justify-between gap-3 border-b bg-muted/40 px-4 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b bg-muted/40 px-4 py-2">
         <label htmlFor={id} className="font-mono text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
           Start with your text
         </label>
-        <div className="flex items-center gap-3 font-mono text-xs text-muted-foreground">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">
           <span translate="no" className="tabular" aria-live="polite">
             {!counts ? t("Large text loaded") : locale() === "en"
-              ? `${number(counts.words)} words · ${number(counts.characters)} characters`
+              ? `${number(counts.words)} ${counts.words === 1 ? "word" : "words"} · ${number(counts.characters)} ${counts.characters === 1 ? "character" : "characters"}`
               : `${statistic("Words", counts.words)} · ${statistic("Characters", counts.characters)}`}
           </span>
           {text.length === 0 ? (
