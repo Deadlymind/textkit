@@ -31,8 +31,8 @@ function paint(text: string, pieces: readonly Piece<MarkKind>[], lit: MarkKind |
       style: { "--n": Math.min(index, 60) } as CSSProperties,
     };
     if (isBreak(piece) && !words.trim()) {
-      // One bar per line break, in front of it.
-      words.split(/(?=\n)/).forEach((part, count) => {
+      // One bar per line break, at the start of a blank line and at the end of any other.
+      words.split(/(?<=\n)/).forEach((part, count) => {
         nodes.push(<i key={`${index}-${count}`} {...about} />, part);
       });
     } else {

@@ -453,6 +453,22 @@ test("a text of more than a million characters is worked on in the background", 
   await expect(page.getByRole("textbox", { name: "Clean text" })).toHaveValue("short now");
 });
 
+test("the cleaner marks what every fix touches", async ({ page }) => {
+  await open(page, "/tools/text-cleaner/");
+  const marks = page.locator("[data-sheet] mark");
+  // The sample comes with everything switched on that it needs.
+  await expect(marks.filter({ hasText: "&nbsp;" })).toHaveCount(1);
+  await expect(marks.filter({ hasText: "🎉" })).toHaveCount(0);
+  await page.getByRole("checkbox", { name: "Strip emoji" }).check();
+  await expect(marks.filter({ hasText: "🎉" })).toHaveCount(1);
+  // With a text of one's own the marks follow the typing, and go with the switch.
+  await sheet(page, "Messy text").fill("Pie  and 🎉");
+  await expect(marks.filter({ hasText: /^ {2}$/ })).toHaveCount(1);
+  await page.getByRole("checkbox", { name: "Collapse repeated spaces and tabs" }).uncheck();
+  await expect(marks.filter({ hasText: /^ {2}$/ })).toHaveCount(0);
+  await expect(marks).toHaveText(["🎉"]);
+});
+
 test("the index finds a feature and opens its tool ready to use", async ({ page }) => {
   await open(page, "/tools/");
   await page.keyboard.press("/");

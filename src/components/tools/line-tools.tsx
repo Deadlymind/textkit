@@ -1,16 +1,14 @@
 "use client";
 
-import { useMemo } from "react";
-import { useReading } from "@/components/desk/use-chain";
+import { useTouched } from "@/components/desk/use-chain";
 import { plural, t } from "@/i18n";
 import { number } from "@/lib/presentation";
 import { StepBench, useStepBench } from "./step-bench";
 
 export function LineTools() {
   const bench = useStepBench("line-tools", "lines");
-  const { options, result } = bench;
-  const { findings } = useReading("lines-marks", bench.text);
-  const layers = useMemo(() => (options.dedupe ? findings.filter(({ kind }) => kind === "doubledLines").map(({ kind, places }) => ({ kind, places })) : []), [findings, options.dedupe]);
+  const { result } = bench;
+  const layers = useTouched("lines-marks", bench.text, bench.step, bench.language);
   return (
     <StepBench
       bench={bench}

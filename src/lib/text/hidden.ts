@@ -3,6 +3,9 @@
  * direction marks, and letters borrowed from another alphabet because they look the same.
  */
 
+import { findAll } from "./marks";
+import type { Span } from "./sentences";
+
 export type HiddenKind = "zeroWidth" | "spaces" | "controls" | "direction" | "lookAlikes" | "styled";
 export const hiddenKinds: readonly HiddenKind[] = ["zeroWidth", "spaces", "controls", "direction", "lookAlikes", "styled"];
 
@@ -337,6 +340,9 @@ export function fixHidden(text: string, options: HiddenOptions = defaultHiddenOp
   });
   return { output, count, rows: [...rows.values()].sort((a, b) => b.count - a.count || a.code - b.code), messages: hiddenMessages(text) };
 }
+
+/** Where `removeInvisible` changes something. */
+export const findInvisible = (text: string): Span[] => findAll(text, INVISIBLE).filter(({ from }) => kindOf(text.codePointAt(from) ?? 0) !== "styled");
 
 /** Used by the text cleaner: everything without width goes, every odd space becomes a plain one. */
 export function removeInvisible(text: string): { text: string; count: number } {

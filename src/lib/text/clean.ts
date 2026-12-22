@@ -1,6 +1,8 @@
 import { removeInvisible } from "./hidden";
 import { guessLanguage } from "./language";
+import { findAll } from "./marks";
 import { curlQuotes, normalizeQuotes } from "./quotes";
+import type { Span } from "./sentences";
 
 export { normalizeQuotes, removeInvisible };
 
@@ -61,9 +63,11 @@ const ENTITIES: Record<string, string> = {
 /** Old pages number the marks of Windows-1252, and browsers read them that way: &#146; is an apostrophe. */
 const WINDOWS_1252 = "€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ";
 
+const ENTITY = /&(#x[0-9a-f]+|#\d+|[a-z][a-z0-9]*);/gi;
+
 /** Turn &amp;, &#8217; and &#x2019; style entities into the characters they stand for. */
 export function decodeEntities(text: string): string {
-  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z][a-z0-9]*);/gi, (whole, code: string) => {
+  return text.replace(ENTITY, (whole, code: string) => {
     if (code[0] === "#") {
       const point = code[1] === "x" || code[1] === "X" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
       if (!Number.isFinite(point) || point <= 0 || point > 0x10ffff || (point >= 0xd800 && point <= 0xdfff)) return whole;
@@ -85,20 +89,25 @@ const BLOCK_START = new RegExp(`(?<=[^\\s>])(?:</?(?:span|a|b|i|em|strong|u|smal
 const TAG =
   /<\/?[a-z][a-z0-9:-]*(?:\s(?:[^<>"']|"[^"]{0,4000}"|'[^']{0,4000}')*)?\/?>|<\/?[a-z][a-z0-9:-]*(?:\s[^<>]*)?\/?>|<!doctype[^>]*>/gi;
 
-/** Whether the text holds at least one HTML tag, and where they are. */
-export function findTags(text: string, limit = Infinity): { from: number; to: number }[] {
-  const places: { from: number; to: number }[] = [];
-  TAG.lastIndex = 0;
-  for (let match = TAG.exec(text); match && places.length < limit; match = TAG.exec(text)) places.push({ from: match.index, to: match.index + match[0].length });
-  return places;
+const COMMENT = /<!--[\s\S]*?-->/g;
+/** What stands inside these is not for readers either. */
+const UNREAD = /<(script|style|noscript|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+
+/** Where the HTML tags are. */
+export const findTags = (text: string, limit = Infinity): Span[] => findAll(text, TAG, limit);
+
+/** Everything that `stripHtml` takes out or decodes: tags, comments, scripts and entities. */
+export function findMarkup(text: string, limit = Infinity): Span[] {
+  const entities = findAll(text, ENTITY, limit).filter(({ from, to }) => decodeEntities(text.slice(from, to)) !== text.slice(from, to));
+  return [...findAll(text, COMMENT, limit), ...findAll(text, UNREAD, limit), ...findTags(text, limit), ...entities].sort((a, b) => a.from - b.from).slice(0, limit);
 }
 
 /** Remove markup and keep the readable text. Paragraphs, list items and <br> become line breaks. */
 export function stripHtml(html: string): { text: string; tags: number } {
   let tags = 0;
   const text = html
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<(script|style|noscript|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, () => {
+    .replace(COMMENT, "")
+    .replace(UNREAD, () => {
       tags += 1;
       return "";
     })
@@ -123,9 +132,11 @@ export function stripHtml(html: string): { text: string; tags: number } {
   return { text: decodeEntities(text), tags };
 }
 
+export const DASHES = /[‐‑‒–—―−]|…/g;
+
 export function normalizeDashes(text: string): { text: string; count: number } {
   let count = 0;
-  const out = text.replace(/[‐‑‒–—―−]|…/g, (ch) => {
+  const out = text.replace(DASHES, (ch) => {
     count += 1;
     return ch === "…" ? "..." : "-";
   });
@@ -147,7 +158,7 @@ export function removeAccents(text: string): string {
     .replace(/[ßẞæÆœŒøØđĐłŁþÞðÐıħĦ]/g, (ch) => SPECIAL_LETTERS[ch] ?? ch);
 }
 
-const EMOJI = new RegExp(
+export const EMOJI = new RegExp(
   [
     // Flags.
     "[\\u{1f1e6}-\\u{1f1ff}]{2}",
@@ -188,10 +199,10 @@ const DOUBLING = new Set(["tr", "hi", "vi", "id", "bn", "ur", "ko", "th"]);
 const DOUBLED = /(?<![\p{L}\p{N}\p{M}'’_-])(\p{L}[\p{L}\p{M}'’]*)([ \t]+)\1(?![\p{L}\p{N}\p{M}'’_-])/giu;
 
 /** Words typed twice in a row. The place covers the gap and the second word: what goes. */
-export function findDoubledWords(text: string, language: string | null = guessLanguage(text), limit = Infinity): { from: number; to: number }[] {
+export function findDoubledWords(text: string, language: string | null = guessLanguage(text), limit = Infinity): Span[] {
   if (language && DOUBLING.has(language)) return [];
   const fine = new Set((DOUBLED_ON_PURPOSE[language ?? "en"] ?? "").split(" "));
-  const places: { from: number; to: number }[] = [];
+  const places: Span[] = [];
   DOUBLED.lastIndex = 0;
   for (let match = DOUBLED.exec(text); match && places.length < limit; match = DOUBLED.exec(text)) {
     const [whole, word] = match;
@@ -204,19 +215,14 @@ export function findDoubledWords(text: string, language: string | null = guessLa
 }
 
 /** Gaps before a comma or a full stop, and outside French also before ; : ! and ?. */
-export function findPunctuationSpaces(text: string, language: string | null = guessLanguage(text), limit = Infinity): { from: number; to: number }[] {
-  const places: { from: number; to: number }[] = [];
+export function findPunctuationSpaces(text: string, language: string | null = guessLanguage(text), limit = Infinity): Span[] {
   // Not before a colon after a number: 5 : 3 is a ratio.
   const pattern = language === "fr" ? /(?<=[^\s])[ \t]+(?=[,.](?:\s|$))/gm : /(?<=[^\s])[ \t]+(?=[,.;!?](?:\s|$))|(?<=[^\s\d])[ \t]+(?=:(?:\s|$))/gm;
-  for (const match of text.matchAll(pattern)) {
-    if (places.length >= limit) break;
-    places.push({ from: match.index, to: match.index + match[0].length });
-  }
-  return places;
+  return findAll(text, pattern, limit);
 }
 
 /** Take the given stretches out of a text. */
-function cutOut(text: string, places: { from: number; to: number }[]): string {
+function cutOut(text: string, places: readonly Span[]): string {
   const parts: string[] = [];
   let at = 0;
   for (const { from, to } of places) {
@@ -235,6 +241,9 @@ const NO_GAPS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3000-\u3
 /** Whether a line is an item of a list or indented on purpose, so that it always starts on its own. */
 export const startsAnew = (line: string): boolean => LIST_ITEM.test(line) || /^(?:\t| {4,})/.test(line);
 
+/** Whether a line belongs to the same paragraph as the one before it. */
+export const goesOn = (line: string, before: string): boolean => before.trim() !== "" && line.trim() !== "" && !startsAnew(line);
+
 /**
  * Rejoin text that was wrapped at a fixed width (emails, PDFs, terminal output). Lines inside a
  * paragraph are joined with a space; blank lines, list items and indented lines still start a new line.
@@ -244,22 +253,16 @@ export function unwrapLines(text: string): { text: string; count: number } {
   const out: string[] = [];
   // The paragraph being built is kept in pieces and joined once, so a long paragraph stays linear.
   let parts: string[] = [];
-  let open = false;
   let count = 0;
   const flush = () => {
-    if (open) out.push(parts.join(""));
+    if (parts.length) out.push(parts.join(""));
     parts = [];
-    open = false;
   };
-  for (const line of lines) {
-    const blank = line.trim() === "";
-    if (!open || blank || startsAnew(line)) {
+  for (const [index, line] of lines.entries()) {
+    if (index === 0 || !goesOn(line, lines[index - 1])) {
       flush();
-      if (blank) out.push(line);
-      else {
-        parts.push(line);
-        open = true;
-      }
+      if (line.trim() === "") out.push(line);
+      else parts.push(line);
       continue;
     }
     count += 1;

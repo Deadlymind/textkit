@@ -3,12 +3,15 @@
 import { useDeferredValue, useMemo } from "react";
 import type { Job } from "@/lib/text/engine";
 import type { Finding } from "@/lib/text/findings";
-import { carry } from "@/lib/text/marks";
+import { carry, type Layer } from "@/lib/text/marks";
 import type { Stage, Step } from "@/lib/text/steps";
+import type { Touched } from "@/lib/text/touched";
+import { markedLength } from "./sheet";
 import { useJob } from "./use-job";
 
 type ChainJob = Extract<Job, { tool: "chain" }>;
 type ReadJob = Extract<Job, { tool: "read" }>;
+type TouchedJob = Extract<Job, { tool: "touched" }>;
 
 export interface ChainRun {
   /** The text after the last step. */
@@ -35,6 +38,10 @@ export function useChain(lane: string, base: string, steps: readonly Step[], lan
   return { text: result.output, folded: behind, stages: result.stages, pending, error };
 }
 
+/** Marks of a text that has changed since. */
+const moved = <L extends Layer>(layers: readonly L[], before: string, after: string): readonly L[] =>
+  before === after ? layers : layers.map((layer) => ({ ...layer, places: carry(layer.places, before, after) })).filter((layer) => layer.places.length > 0);
+
 const nothing: readonly Finding[] = [];
 
 /**
@@ -45,10 +52,16 @@ export function useReading(lane: string, text: string): { findings: readonly Fin
   const settled = useDeferredValue(text);
   const job = useMemo<ReadJob>(() => ({ tool: "read", text: settled }), [settled]);
   const { result, of, pending } = useJob(lane, job);
-  const findings = useMemo(() => {
-    if (!result || !of) return nothing;
-    if (of.text === text) return result;
-    return result.map((finding) => ({ ...finding, places: carry(finding.places, of.text, text) })).filter((finding) => finding.places.length > 0);
-  }, [result, of, text]);
+  const findings = useMemo(() => (result && of ? moved(result, of.text, text) : nothing), [result, of, text]);
   return { findings, pending: pending || settled !== text };
+}
+
+const unmarked: readonly Touched[] = [];
+
+/** Where a step changes its text. The marks move along while somebody types, as above. */
+export function useTouched(lane: string, text: string, step: Step, language: string): readonly Touched[] {
+  const settled = useDeferredValue(text);
+  const job = useMemo<TouchedJob | null>(() => (settled.length <= markedLength ? { tool: "touched", text: settled, step, language } : null), [settled, step, language]);
+  const { result, of } = useJob(lane, job);
+  return useMemo(() => (result && of ? moved(result, of.text, text) : unmarked), [result, of, text]);
 }

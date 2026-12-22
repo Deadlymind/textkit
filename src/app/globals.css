@@ -185,6 +185,13 @@ html:is([lang="zh"], [lang="ja"], [lang="ko"]) {
 html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"]) {
   --big: 0.78;
 }
+/* Large headings break between words, also where a language writes no gaps. */
+html[lang="ko"] :is(h1, h2, h3, h4) {
+  word-break: keep-all;
+}
+html[lang="ja"] :is(h1, h2, h3, h4) {
+  word-break: auto-phrase;
+}
 /* These scripts get tall lines everywhere (language.css). Between the lines of a large heading that is a gap. */
 html:is([lang="ar"], [lang="ur"], [lang="hi"], [lang="bn"])[lang][lang][lang] :is(h1, h2, h3, h4) {
   line-height: 1.3;

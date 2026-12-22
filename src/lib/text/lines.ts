@@ -1,4 +1,5 @@
 import { countGraphemes, createRandom, splitLines, unescapeText } from "./segment";
+import type { Span } from "./sentences";
 
 export type SortBy = "none" | "alpha" | "natural" | "length" | "numeric" | "shuffle";
 
@@ -68,37 +69,49 @@ export function trimLine(line: string, mode: LineOptions["trim"]): string {
   return line;
 }
 
-/** Blank lines are gaps between paragraphs, not copies of each other: they stay where they are. */
-export function removeDuplicateLines(
-  lines: string[],
-  options: { ignoreCase?: boolean; ignoreWhitespace?: boolean; keep?: "first" | "last" } = {},
-): string[] {
-  const key = (line: string) => {
-    let k = line;
-    if (options.ignoreWhitespace) k = k.trim().replace(/\s+/g, " ");
-    if (options.ignoreCase) k = k.toLowerCase();
-    return k;
-  };
-  const seen = new Set<string>();
-  if (options.keep === "last") {
-    const kept: string[] = [];
-    for (let i = lines.length - 1; i >= 0; i--) {
-      if (lines[i].trim()) {
-        const k = key(lines[i]);
-        if (seen.has(k)) continue;
-        seen.add(k);
-      }
-      kept.push(lines[i]);
-    }
-    return kept.reverse();
+export interface Line extends Span {
+  text: string;
+}
+
+/** The lines of a text with their places. A final line break is followed by an empty line. */
+export function linesOf(text: string): Line[] {
+  const lines: Line[] = [];
+  let from = 0;
+  for (;;) {
+    const at = text.indexOf("\n", from);
+    const to = at < 0 ? text.length : at;
+    const end = to > from && text[to - 1] === "\r" ? to - 1 : to;
+    lines.push({ from, to: end, text: text.slice(from, end) });
+    if (at < 0) return lines;
+    from = at + 1;
   }
-  return lines.filter((line) => {
-    if (!line.trim()) return true;
-    const k = key(line);
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
+}
+
+interface CopyOptions {
+  ignoreCase?: boolean;
+  ignoreWhitespace?: boolean;
+  keep?: "first" | "last";
+}
+
+/** Which lines are copies of another one. Blank lines are gaps between paragraphs, not copies of each other. */
+export function findCopies(lines: readonly string[], options: CopyOptions = {}): Set<number> {
+  const seen = new Set<string>();
+  const copies = new Set<number>();
+  for (let step = 0; step < lines.length; step++) {
+    const index = options.keep === "last" ? lines.length - 1 - step : step;
+    let key = lines[index];
+    if (!key.trim()) continue;
+    if (options.ignoreWhitespace) key = key.trim().replace(/\s+/g, " ");
+    if (options.ignoreCase) key = key.toLowerCase();
+    if (seen.has(key)) copies.add(index);
+    seen.add(key);
+  }
+  return copies;
+}
+
+export function removeDuplicateLines(lines: string[], options: CopyOptions = {}): string[] {
+  const copies = findCopies(lines, options);
+  return lines.filter((_, index) => !copies.has(index));
 }
 
 // A hyphen right after a letter or digit is a hyphen, not a minus sign: item-12 holds 12, not -12.

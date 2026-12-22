@@ -1,4 +1,6 @@
 /** Quotation marks: every curly kind to straight ones, or straight ones to those of the language. */
+import { findAll } from "./marks";
+import type { Span } from "./sentences";
 
 /** [opening, closing, opening inside, closing inside] */
 type Marks = readonly [string, string, string, string];
@@ -30,12 +32,7 @@ export function normalizeQuotes(text: string): { text: string; count: number } {
 }
 
 /** Where the marks are that `normalizeQuotes` would change. */
-export function curlyQuotes(text: string, limit = Infinity): { from: number; to: number }[] {
-  const places: { from: number; to: number }[] = [];
-  CURLY.lastIndex = 0;
-  for (let match = CURLY.exec(text); match && places.length < limit; match = CURLY.exec(text)) places.push({ from: match.index, to: match.index + match[0].length });
-  return places;
-}
+export const curlyQuotes = (text: string, limit = Infinity): Span[] => findAll(text, CURLY, limit);
 
 const LETTER = /[\p{L}\p{N}]/u;
 const BEFORE_OPENING = /[\s([{—–\-/“„«‘‚]/u;
@@ -44,8 +41,16 @@ const CLIPPED = /^(?:tis|twas|twere|em|til|till|cause|bout|round|n|s|t|k|ns)(?![
 
 /** Straight quotes become the curly ones of the language, apostrophes included. Feet, inches and code marks stay. */
 export function curlQuotes(text: string, language = "en"): { text: string; count: number } {
+  const { out, places } = curl(text, language);
+  return { text: out, count: places.length };
+}
+
+/** Where the marks are that `curlQuotes` would change. */
+export const straightQuotes = (text: string, language = "en"): Span[] => curl(text, language).places;
+
+function curl(text: string, language: string): { out: string; places: Span[] } {
   const [open, close, openInside, closeInside] = STYLES[language] ?? ENGLISH;
-  let count = 0;
+  const places: Span[] = [];
   let double = false;
   let single = false;
   let out = "";
@@ -90,8 +95,8 @@ export function curlQuotes(text: string, language = "en"): { text: string; count
       single = false;
       to = closeInside;
     } else to = before === " " && after === " " ? mark : "’";
-    if (to !== mark) count += 1;
+    if (to !== mark) places.push({ from: i, to: i + 1 });
     out += to;
   }
-  return { text: out, count };
+  return { out, places };
 }

@@ -1,5 +1,15 @@
 import type { Span } from "./sentences";
 
+/** Where a pattern finds something, at most `limit` times. */
+export function findAll(text: string, pattern: RegExp, limit = Infinity): Span[] {
+  const places: Span[] = [];
+  for (const match of text.matchAll(pattern)) {
+    if (places.length >= limit) break;
+    places.push({ from: match.index, to: match.index + match[0].length });
+  }
+  return places;
+}
+
 /** Places of one kind, in the order of the text. */
 export interface Layer<K extends string = string> {
   kind: K;

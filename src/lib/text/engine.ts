@@ -10,6 +10,7 @@ import { buildPattern, type ReplaceOptions } from "./replace";
 import type { Span } from "./sentences";
 import { hasPattern, runChain, runStep, type ChainResult, type Step, type StepResults, type StepTool } from "./steps";
 import { tidy, type TidyResult } from "./tidy";
+import { findTouched, type Touched } from "./touched";
 
 /**
  * One request to the text engine. The same `runJob` serves the page and the Web Worker, so every
@@ -20,6 +21,7 @@ export type Job =
   | { tool: "chain"; text: string; steps: readonly Step[]; language?: string }
   | { tool: "count"; text: string; options: CountOptions }
   | { tool: "read"; text: string }
+  | { tool: "touched"; text: string; step: Step; language?: string }
   | { tool: "tidy"; text: string; steps: readonly Step[]; language?: string }
   | { tool: "glance"; text: string; language?: string }
   | { tool: "readability"; text: string }
@@ -34,6 +36,7 @@ interface Results {
   chain: ChainResult;
   count: TextStats;
   read: Finding[];
+  touched: Touched[];
   tidy: TidyResult;
   glance: Glance;
   readability: ReadabilityResult;
@@ -71,6 +74,8 @@ function run(job: Job): Results[keyof Results] {
       return analyzeText(job.text, job.options, guessLanguage(job.text) ?? "en");
     case "read":
       return readText(job.text, mostMarks);
+    case "touched":
+      return findTouched(job.text, job.step, job.language, mostMarks);
     case "tidy":
       return tidy(job.text, job.steps, job.language);
     case "glance":

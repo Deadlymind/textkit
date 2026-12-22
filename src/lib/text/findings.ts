@@ -4,7 +4,8 @@ import { countWords } from "./count";
 import { findPlaces } from "./extract";
 import { defaultHiddenOptions, findHidden, type HiddenOptions } from "./hidden";
 import { guessLanguage } from "./language";
-import { defaultLineOptions, type LineOptions } from "./lines";
+import { defaultLineOptions, findCopies, linesOf, type Line, type LineOptions } from "./lines";
+import { findAll } from "./marks";
 import { curlyQuotes } from "./quotes";
 import type { Span } from "./sentences";
 import type { Step, StepOf, StepTool } from "./steps";
@@ -67,27 +68,6 @@ export const findingKinds = Object.keys(fixes) as FindingKind[];
 /** The other choice for mixed quotes. */
 export const curlFix: Fix = cleanWith({ quotes: "curly" });
 
-interface Line extends Span {
-  text: string;
-}
-
-function linesOf(text: string): Line[] {
-  const lines: Line[] = [];
-  let from = 0;
-  for (;;) {
-    const at = text.indexOf("\n", from);
-    const to = at < 0 ? text.length : at;
-    const end = to > from && text[to - 1] === "\r" ? to - 1 : to;
-    lines.push({ from, to: end, text: text.slice(from, end) });
-    if (at < 0) return lines;
-    from = at + 1;
-  }
-}
-
-function matches(text: string, pattern: RegExp): Span[] {
-  return Array.from(text.matchAll(pattern), (match) => ({ from: match.index, to: match.index + match[0].length }));
-}
-
 /** Programs, tables and data have their own reasons for gaps, tabs and quotes. */
 function looksLikeCode(lines: Line[]): boolean {
   const filled = lines.filter((line) => line.text.trim());
@@ -96,15 +76,8 @@ function looksLikeCode(lines: Line[]): boolean {
 }
 
 function doubledLines(lines: Line[]): Span[] {
-  const seen = new Set<string>();
-  const copies: Span[] = [];
-  for (const line of lines) {
-    const key = line.text.trim().replace(/\s+/g, " ");
-    if (!key) continue;
-    if (seen.has(key)) copies.push({ from: line.from, to: line.to });
-    seen.add(key);
-  }
-  return copies;
+  const copies = findCopies(lines.map((line) => line.text), { ignoreWhitespace: true });
+  return lines.filter((_, index) => copies.has(index)).map(({ from, to }) => ({ from, to }));
 }
 
 /** Lines that stop in mid-sentence: a small letter follows on the next line. Emails and PDFs do this. */
@@ -161,11 +134,11 @@ export function readText(text: string, limit = 2000): Finding[] {
     hardWraps: code ? none : hardWraps(lines),
     punctuationSpaces: code ? none : findPunctuationSpaces(text, language),
     doubledWords: code ? none : findDoubledWords(text, language),
-    doubleSpaces: code ? none : matches(text, /(?<=[^ \t\r\n]) {2,}(?=[^ \t\r\n])/g),
-    lineEnds: code ? none : matches(text, /(?<=[^ \t\r\n])[ \t]+(?=\r?$)/gm),
+    doubleSpaces: code ? none : findAll(text, /(?<=[^ \t\r\n]) {2,}(?=[^ \t\r\n])/g),
+    lineEnds: code ? none : findAll(text, /(?<=[^ \t\r\n])[ \t]+(?=\r?$)/gm),
     mixedQuotes: code ? none : mixedQuotes(text),
     doubledLines: code ? none : doubledLines(lines),
-    blankGaps: matches(text, /(?<=\n[ \t\r]*\n)(?:[ \t\r]*\n)+(?=[ \t]*\S)/g),
+    blankGaps: findAll(text, /(?<=\n[ \t\r]*\n)(?:[ \t\r]*\n)+(?=[ \t]*\S)/g),
     addresses: findPlaces(text, "emails"),
   };
   // One address is just an address; two or more are a list somebody may want to have.
