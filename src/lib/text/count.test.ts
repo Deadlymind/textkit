@@ -126,6 +126,12 @@ describe("analyzeText", () => {
     expect(stats.longestWord).toBe("paragraph");
   });
 
+  it.each(["\n", "\r\n", "\r"])("counts blank lines and treats a final %j as a terminator", (eol) => {
+    expect(analyzeText("one" + eol).lines).toBe(1);
+    expect(analyzeText("one" + eol + eol).lines).toBe(2);
+    expect(analyzeText(["one", "", "two"].join(eol)).lines).toBe(3);
+  });
+
   it("works out reading and speaking time", () => {
     const long = analyzeText("word ".repeat(476), { ...defaultCountOptions, readingWpm: 238, speakingWpm: 119 });
     expect(long.readingSeconds).toBeCloseTo(120);
