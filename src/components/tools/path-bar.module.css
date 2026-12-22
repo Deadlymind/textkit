@@ -83,7 +83,7 @@
   .bar .trying strong {
     overflow-wrap: break-word;
   }
-  .bar .trying small {
+  .bar .trying small[data-user-content] {
     -webkit-line-clamp: 3;
   }
   .bar .live > button {

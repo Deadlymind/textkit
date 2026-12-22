@@ -160,12 +160,13 @@
   }
 }
 
-/* What can be done with a sheet stays at the lower edge of the window for as long as the sheet is on it. */
+/* What can be done with a sheet stays at the lower edge of the window for as long as the sheet is on it.
+   When both leave at the top, the buttons go in front of the head that waits there. */
 .strip,
 .actions {
   position: sticky;
   bottom: 0;
-  z-index: 5;
+  z-index: 7;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

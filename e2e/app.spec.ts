@@ -610,6 +610,14 @@ for (const half of [0, 1]) {
 test("hidden characters are named and taken out", async ({ page }) => {
   await open(page, "/tools/hidden-characters/");
   await expect(page.getByText("eat more pie")).toBeVisible();
+  // The buttons under a sheet can still be pressed when it has nearly left the window.
+  const reached = await page.getByRole("button", { name: "Paste", exact: true }).evaluate((button) => {
+    // More than once: the buttons stay at the lower edge of the window until the end of their sheet has come.
+    for (let i = 0; i < 5; i += 1) window.scrollBy({ top: button.getBoundingClientRect().top - 10, behavior: "instant" });
+    const { left, top, width, height } = button.getBoundingClientRect();
+    return { near: Math.round(top) <= 40, free: button.contains(document.elementFromPoint(left + width / 2, top + height / 2)) };
+  });
+  expect(reached).toEqual({ near: true, free: true });
   await sheet(page).fill("pass\u200bword\u00a0for p\u0430ypal\u00ad.com\u202e");
   const table = page.getByRole("table");
   for (const name of ["Zero width space", "No-break space", "Soft hyphen", "Right-to-left override"]) await expect(table.getByText(name, { exact: true })).toBeVisible();

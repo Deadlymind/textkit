@@ -46,17 +46,19 @@
   font-weight: 700;
   letter-spacing: -0.015em;
 }
-/* The app's own words go on in a second line. Only what somebody typed can be longer than that. */
+/* The app's own words take as many lines as they need. What somebody typed is cut after two. */
 .words small {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
   overflow-wrap: anywhere;
   font-size: 0.8438rem;
   font-weight: 450;
   letter-spacing: 0;
   color: var(--muted);
+}
+.words small[data-user-content] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
 }
 .chain > li[data-open] .chip {
   border-color: var(--violet);
