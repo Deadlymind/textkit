@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { type Download, expect, type Page, test } from "@playwright/test";
+import { type Download, expect, type Locator, type Page, test } from "@playwright/test";
 import { overflow, settle, shoot, type Size, sizes, watch } from "./site";
 
 const toolSlugs = ["text-cleaner", "word-counter", "case-converter", "line-tools", "find-replace", "text-diff", "text-extractor", "hidden-characters", "readability", "text-transform", "text-generator"];
@@ -34,6 +34,22 @@ const chips = (page: Page) => chain(page).getByRole("button", { name: /^Step \d/
 async function open(page: Page, address: string): Promise<void> {
   await page.goto(address);
   await page.waitForFunction(() => !("typedEarly" in window));
+}
+/** Puts a text in the place of another one the way people do it. `fill` would type a long text line by line. */
+async function paste(field: Locator, text: string): Promise<void> {
+  await field.page().evaluate((words) => navigator.clipboard.writeText(words), text);
+  await field.focus();
+  await field.page().keyboard.press("Control+a");
+  await field.page().keyboard.press("Control+v");
+}
+/** How long the page has its hands full with something. Also written down in the results. */
+async function timed(page: Page, what: string, work: () => Promise<unknown>): Promise<number> {
+  const from = Date.now();
+  await work();
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => setTimeout(done))));
+  const took = Date.now() - from;
+  test.info().annotations.push({ type: "took", description: `${what}: ${took} ms` });
+  return took;
 }
 /** Long enough for the draft to be written. */
 const kept = (page: Page) => page.waitForTimeout(1100);
@@ -557,22 +573,40 @@ test("a text of more than a million characters is worked on in the background", 
   await expect(page.getByRole("textbox", { name: "Clean text" })).toHaveValue("short now");
 });
 
+test("a long text full of marks stays quick to work in", async ({ page }) => {
+  const long = "Dear Mira,  the the oven is “broken” again .\n".repeat(900);
+  for (const [address, name] of [["/", "Your text"], ["/tools/text-cleaner/", "Messy text"]] as const) {
+    await open(page, address);
+    const field = sheet(page, name);
+    const pasted = await timed(page, `${address} pasted`, () => paste(field, long));
+    await expect(field).toHaveValue(long);
+    await expect.poll(() => page.locator("[data-kinds]").count()).toBeGreaterThan(2000);
+    await settle(page);
+    const typed = await timed(page, `${address} six letters typed`, () => page.keyboard.type("Thanks"));
+    await expect(field).toHaveValue(`${long}Thanks`);
+    expect(pasted).toBeLessThan(8000);
+    expect(typed).toBeLessThan(6000);
+  }
+});
+
 test.describe("on a later visit", () => {
   // Everywhere else the tests keep the stored copy of the app out of the way.
   test.use({ serviceWorkers: "allow" });
 
   test("long texts and endless patterns stay in the background, also without a connection", async ({ page, context }) => {
     await page.goto("/tools/text-cleaner/");
-    await page.waitForFunction(() => document.documentElement.dataset.offline === "ready", undefined, { timeout: 40_000 });
+    await timed(page, "kept on the device", () => page.waitForFunction(() => document.documentElement.dataset.offline === "ready", undefined, { timeout: 40_000 }));
     await context.setOffline(true);
-    await open(page, "/tools/text-cleaner/");
+    await timed(page, "opened without a connection", () => open(page, "/tools/text-cleaner/"));
     expect(await page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
-    await sheet(page, "Messy text").fill("two  words\n".repeat(4000));
-    await expect(page.getByRole("textbox", { name: "Clean text" })).toHaveValue(/^two words\ntwo words\n/);
+    await timed(page, "a long text", async () => {
+      await paste(sheet(page, "Messy text"), "two  words\n".repeat(4000));
+      await expect(page.getByRole("textbox", { name: "Clean text" })).toHaveValue(/^two words\ntwo words\n/);
+    });
     // A worker that cannot start is given up for good, and the page has to do the work itself.
     await expect.poll(() => page.workers().length).toBe(1);
 
-    await open(page, "/tools/find-replace/");
+    await timed(page, "the next tool", () => open(page, "/tools/find-replace/"));
     await sheet(page).fill(`${"a".repeat(40)}!`);
     await page.getByRole("checkbox", { name: "Regular expression" }).check();
     await page.getByRole("textbox", { name: "Find (regular expression)" }).fill("(a+)+$");

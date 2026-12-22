@@ -8,6 +8,7 @@ import { useDesk } from "@/components/desk/desk";
 import { t } from "@/i18n";
 import { find } from "@/kit";
 import { entries, type Entry } from "@/lib/entries";
+import { spelledOut } from "@/lib/tools";
 import { useLocale } from "@/use-locale";
 import s from "./a-to-z.module.css";
 
@@ -37,9 +38,6 @@ function inOrder(language: string): Letter[] {
   }
   return letters;
 }
-
-/** They are called what they look like, in every language. */
-const spelledOut = new Set(["camelCase", "PascalCase", "snake_case", "kebab-case", "CONSTANT_CASE"]);
 
 function Line({ entry, onOpen }: { entry: Entry; onOpen: () => void }) {
   return (

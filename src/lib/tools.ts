@@ -343,6 +343,9 @@ export function isToolSlug(value: unknown): value is ToolSlug {
   return tools.some((tool) => tool.slug === value);
 }
 
+/** Names that show what they mean by the way they are written. They are the same in every language. */
+export const spelledOut: ReadonlySet<string> = new Set(["camelCase", "PascalCase", "snake_case", "kebab-case", "CONSTANT_CASE"]);
+
 export function getTool(slug: ToolSlug): ToolInfo {
   const tool = tools.find((t) => t.slug === slug);
   if (!tool) throw new Error(`Unknown tool: ${slug}`);

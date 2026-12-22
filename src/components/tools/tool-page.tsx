@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { siteConfig } from "@/lib/site";
-import { getTool, toolHref, tools, type ToolSlug } from "@/lib/tools";
+import { getTool, spelledOut, toolHref, tools, type ToolSlug } from "@/lib/tools";
 import s from "./tool-page.module.css";
 import { FavouriteButton, ToolTabs } from "./tool-tabs";
 
@@ -48,7 +48,9 @@ export function ToolPage({ slug, children }: { slug: ToolSlug; children: ReactNo
           <h3>What it can do</h3>
           <ul>
             {tool.features.map((feature) => (
-              <li key={feature}>{feature}</li>
+              <li key={feature} translate={spelledOut.has(feature) ? "no" : undefined}>
+                {feature}
+              </li>
             ))}
           </ul>
         </div>
