@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { runJob } from "./engine";
 import { countGraphemes } from "./segment";
 import { defaultTruncateOptions, repeatText, reverseText, truncateText, wrapText, type TruncateOptions } from "./transform";
 
@@ -50,12 +51,6 @@ describe("truncateText", () => {
     expect(run("The quick brown fox", { limit: 12, wordBoundary: false, countEllipsis: false, ellipsis: "..." })).toBe("The quick br...");
   });
 
-  it("never exceeds the limit, not even for an ending that is longer", () => {
-    expect(run("The quick brown fox", { limit: 2, ellipsis: "[cut]" })).toBe("Th");
-    expect(run("The quick brown fox", { limit: 0 })).toBe("");
-    expect(run("The quick brown fox", { limit: 3, ellipsis: "..." })).toBe("...");
-  });
-
   it("cuts a single long word rather than returning nothing", () => {
     expect(run("Supercalifragilistic", { limit: 6 })).toBe("Super…");
   });
@@ -98,5 +93,15 @@ describe("wrapText", () => {
 
   it("measures width in visible characters", () => {
     expect(wrapText("🎉🎉🎉 🎉🎉🎉 🎉🎉🎉", { width: 7, breakLongWords: false })).toBe("🎉🎉🎉 🎉🎉🎉\n🎉🎉🎉");
+  });
+});
+
+describe("engine", () => {
+  it("routes every kind of job", () => {
+    expect(runJob({ tool: "case", text: "hello world", id: "pascal" })).toEqual({ output: "HelloWorld" });
+    expect(runJob({ tool: "reverse", text: "abc", by: "characters" }).output).toBe("cba");
+    expect(runJob({ tool: "wrap", text: "a b c", options: { width: 1, breakLongWords: false } }).output).toBe("a\nb\nc");
+    expect(runJob({ tool: "repeat", text: "x".repeat(6_000_000), times: 5, separator: "" }).note).toContain("Stopped at 1 repeats");
+    expect(runJob({ tool: "diff", a: "a", b: "b", options: { mode: "line", ignoreCase: false, ignoreWhitespace: false, collapse: false } }).identical).toBe(false);
   });
 });

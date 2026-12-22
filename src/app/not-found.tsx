@@ -1,7 +1,8 @@
+import { LanguageMenu } from "./language";
 import type { Metadata } from "next";
-import { Lost } from "@/components/pages/lost";
-import { Footer } from "@/components/shell/footer";
-import { Header } from "@/components/shell/header";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { LogoMark } from "@/components/site/logo";
 
 export const metadata: Metadata = {
   title: "Page not found",
@@ -10,15 +11,28 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <>
-      <a href="#content" className="skip">
-        Skip to the content
-      </a>
-      <Header />
-      <main id="content" tabIndex={-1} className="wrap">
-        <Lost />
-      </main>
-      <Footer />
-    </>
+    <main className="flex flex-1 flex-col items-center justify-center gap-5 px-4 py-24 text-center">
+      <LogoMark className="size-10" />
+      <div>
+        <p className="font-mono text-sm font-medium text-brand">404</p>
+        <h1 className="mt-1 text-4xl tracking-tight">
+          This page could not be found
+        </h1>
+        <p className="mt-2 text-muted-foreground">
+          The link may be broken, or the page may have moved.
+        </p>
+      </div>
+      <div className="flex gap-3">
+        <Button asChild variant="outline">
+          <Link href="/">Home</Link>
+        </Button>
+        <Button asChild>
+          <Link href="/tools/">Browse the tools</Link>
+        </Button>
+      </div>
+      <div className="ld-missing">
+        <LanguageMenu />
+      </div>
+    </main>
   );
 }

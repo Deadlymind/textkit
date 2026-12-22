@@ -1,5 +1,4 @@
 import { countGraphemes, createRandom, splitLines, unescapeText } from "./segment";
-import type { Span } from "./sentences";
 
 export type SortBy = "none" | "alpha" | "natural" | "length" | "numeric" | "shuffle";
 
@@ -69,49 +68,33 @@ export function trimLine(line: string, mode: LineOptions["trim"]): string {
   return line;
 }
 
-export interface Line extends Span {
-  text: string;
-}
-
-/** The lines of a text with their places. A final line break is followed by an empty line. */
-export function linesOf(text: string): Line[] {
-  const lines: Line[] = [];
-  let from = 0;
-  for (;;) {
-    const at = text.indexOf("\n", from);
-    const to = at < 0 ? text.length : at;
-    const end = to > from && text[to - 1] === "\r" ? to - 1 : to;
-    lines.push({ from, to: end, text: text.slice(from, end) });
-    if (at < 0) return lines;
-    from = at + 1;
-  }
-}
-
-interface CopyOptions {
-  ignoreCase?: boolean;
-  ignoreWhitespace?: boolean;
-  keep?: "first" | "last";
-}
-
-/** Which lines are copies of another one. Blank lines are gaps between paragraphs, not copies of each other. */
-export function findCopies(lines: readonly string[], options: CopyOptions = {}): Set<number> {
+export function removeDuplicateLines(
+  lines: string[],
+  options: { ignoreCase?: boolean; ignoreWhitespace?: boolean; keep?: "first" | "last" } = {},
+): string[] {
+  const key = (line: string) => {
+    let k = line;
+    if (options.ignoreWhitespace) k = k.trim().replace(/\s+/g, " ");
+    if (options.ignoreCase) k = k.toLowerCase();
+    return k;
+  };
   const seen = new Set<string>();
-  const copies = new Set<number>();
-  for (let step = 0; step < lines.length; step++) {
-    const index = options.keep === "last" ? lines.length - 1 - step : step;
-    let key = lines[index];
-    if (!key.trim()) continue;
-    if (options.ignoreWhitespace) key = key.trim().replace(/\s+/g, " ");
-    if (options.ignoreCase) key = key.toLowerCase();
-    if (seen.has(key)) copies.add(index);
-    seen.add(key);
+  if (options.keep === "last") {
+    const kept: string[] = [];
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const k = key(lines[i]);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      kept.push(lines[i]);
+    }
+    return kept.reverse();
   }
-  return copies;
-}
-
-export function removeDuplicateLines(lines: string[], options: CopyOptions = {}): string[] {
-  const copies = findCopies(lines, options);
-  return lines.filter((_, index) => !copies.has(index));
+  return lines.filter((line) => {
+    const k = key(line);
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
 }
 
 // A hyphen right after a letter or digit is a hyphen, not a minus sign: item-12 holds 12, not -12.
@@ -136,7 +119,7 @@ export function shuffleLines(lines: string[], seed: number): string[] {
 export function sortLines(
   lines: string[],
   by: SortBy,
-  options: { descending?: boolean; ignoreCase?: boolean; seed?: number; language?: string } = {},
+  options: { descending?: boolean; ignoreCase?: boolean; seed?: number } = {},
 ): string[] {
   if (by === "none") return lines;
   if (by === "shuffle") return shuffleLines(lines, options.seed ?? 1);
@@ -145,7 +128,7 @@ export function sortLines(
   const indexed = lines.map((line, index) => ({ line, index }));
   let compare: (a: string, b: string) => number;
   if (by === "alpha" || by === "natural") {
-    const collator = new Intl.Collator(options.language, {
+    const collator = new Intl.Collator(undefined, {
       numeric: by === "natural",
       sensitivity: options.ignoreCase ? "accent" : "variant",
     });
@@ -184,20 +167,15 @@ export function sortLines(
 }
 
 export function numberLines(lines: string[], start: number, separator: string, pad: boolean): string[] {
-  const digits = (n: number) => String(Math.abs(n)).length;
-  const width = pad ? Math.max(digits(start), digits(start + lines.length - 1)) : 0;
-  return lines.map((line, i) => {
-    const n = start + i;
-    // The sign goes before the zeros: -01, not 0-1.
-    return `${n < 0 ? "-" : ""}${String(Math.abs(n)).padStart(width, "0")}${separator}${line}`;
-  });
+  const width = pad ? String(start + lines.length - 1).length : 0;
+  return lines.map((line, i) => `${String(start + i).padStart(width, "0")}${separator}${line}`);
 }
 
 /**
  * Run every enabled step in a fixed order: split, trim, remove empty, remove duplicates, sort,
  * reverse, prefix and suffix, number, join.
  */
-export function processLines(text: string, options: LineOptions, language?: string): LineResult {
+export function processLines(text: string, options: LineOptions): LineResult {
   if (text.length === 0) return { output: "", linesIn: 0, linesOut: 0, emptyRemoved: 0, duplicatesRemoved: 0 };
   const endsWithBreak = /(?:\r\n|\r|\n)$/.test(text);
   let lines = splitLines(text);
@@ -233,7 +211,6 @@ export function processLines(text: string, options: LineOptions, language?: stri
     descending: options.sortDescending,
     ignoreCase: options.sortIgnoreCase,
     seed: options.seed,
-    language,
   });
   if (options.reverse) lines = lines.slice().reverse();
 

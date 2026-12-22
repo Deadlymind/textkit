@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultExtractOptions, extract, findAll, findPlaces, type ExtractOptions } from "./extract";
+import { defaultExtractOptions, extract, findAll, type ExtractOptions } from "./extract";
 
 const run = (text: string, options: Partial<ExtractOptions>) => extract(text, { ...defaultExtractOptions, ...options });
 
@@ -22,21 +22,6 @@ describe("emails", () => {
   });
 });
 
-describe("places", () => {
-  it("says where the matches are", () => {
-    const text = "Mail sam@example.com, or see https://example.com.";
-    expect(findPlaces(text, "emails").map(({ from, to }) => text.slice(from, to))).toEqual(["sam@example.com"]);
-    expect(findPlaces(text, "urls").map(({ from, to }) => text.slice(from, to))).toEqual(["https://example.com"]);
-  });
-
-  it("reads a very long run of letters once", () => {
-    const started = performance.now();
-    expect(findAll("a".repeat(200_000), "emails")).toEqual([]);
-    expect(findAll("a.".repeat(100_000), "emails")).toEqual([]);
-    expect(performance.now() - started).toBeLessThan(1500);
-  });
-});
-
 describe("urls", () => {
   it("finds links and trims trailing punctuation", () => {
     const text = "See https://example.com/a?b=1&c=2, http://test.org. Also (www.site.io/page) and https://en.wikipedia.org/wiki/Text_(literary_theory).";
@@ -46,14 +31,6 @@ describe("urls", () => {
       "www.site.io/page",
       "https://en.wikipedia.org/wiki/Text_(literary_theory)",
     ]);
-  });
-
-  it("keeps only the brackets that belong to the link", () => {
-    expect(findAll("(see https://example.com/a_(b)) and [https://example.com/c]", "urls")).toEqual(["https://example.com/a_(b)", "https://example.com/c"]);
-  });
-
-  it("finds links inside Chinese and Japanese text", () => {
-    expect(findAll("请看https://example.com/a。谢谢", "urls")).toEqual(["https://example.com/a"]);
   });
 
   it("ignores email domains and plain words", () => {

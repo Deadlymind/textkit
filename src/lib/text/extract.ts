@@ -23,50 +23,32 @@ export interface ExtractResult {
 }
 
 const PATTERNS: Record<ExtractKind, RegExp> = {
-  // The two look behinds start a match only where an address can start, so a long run of letters is read once.
-  emails: /(?<![\p{L}\p{N}_%+-])(?<![\p{L}\p{N}_%+-]\.)[\p{L}\p{N}_%+-]+(?:\.[\p{L}\p{N}_%+-]+)*@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}/gu,
-  // Chinese and Japanese have no gaps, so a link may follow one of their letters and ends at their punctuation.
-  urls: /(?<![\p{L}\p{N}@.](?<![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]))(?:(?:https?|ftp):\/\/|www\.)[^\s<>"'`{}|\\^\u3000-\u303f\uff00-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65]+/giu,
+  emails: /[\p{L}\p{N}_%+-]+(?:\.[\p{L}\p{N}_%+-]+)*@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}/gu,
+  urls: /(?<![\p{L}\p{N}@.])(?:(?:https?|ftp):\/\/|www\.)[^\s<>"'`{}|\\^]+/giu,
   numbers: /(?:(?<![\p{L}\p{N}])-)?(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.\d+)?|(?<![\p{L}\p{N}.])-?\.\d+/gu,
   hashtags: /(?<![\p{L}\p{N}_&\/])#[\p{L}\p{N}_]*[\p{L}_][\p{L}\p{N}\p{M}_]*/gu,
   mentions: /(?<![\p{L}\p{N}_@.\/])@[A-Za-z0-9_](?:[A-Za-z0-9_.]*[A-Za-z0-9_])?/gu,
 };
 
 /** Drop punctuation that follows a link in running text, such as a full stop or a closing bracket. */
-export function trimUrl(url: string): string {
-  const count = (mark: string, end: number) => {
-    let n = 0;
-    for (let i = 0; i < end; i++) if (url[i] === mark) n += 1;
-    return n;
-  };
-  let end = url.length;
-  while (end > 0) {
-    const last = url[end - 1];
-    // A closing bracket belongs to the link only when it was opened in there: /wiki/Pie_(food).
-    const extra = (last === ")" && count(")", end) > count("(", end)) || (last === "]" && count("]", end) > count("[", end));
-    if (!extra && !/[.,;:!?…”’»›*_~]/.test(last)) break;
-    end -= 1;
+function trimUrl(url: string): string {
+  let out = url;
+  for (;;) {
+    const last = out[out.length - 1];
+    if (/[.,;:!?…”’»›]/.test(last)) out = out.slice(0, -1);
+    else if (last === ")" && !out.includes("(")) out = out.slice(0, -1);
+    else if (last === "]" && !out.includes("[")) out = out.slice(0, -1);
+    else break;
   }
-  return url.slice(0, end);
-}
-
-/** Where the matches are, in order. */
-export function findPlaces(text: string, kind: ExtractKind, limit = Infinity): { from: number; to: number }[] {
-  const places: { from: number; to: number }[] = [];
-  const pattern = PATTERNS[kind];
-  pattern.lastIndex = 0;
-  for (let match = pattern.exec(text); match && places.length < limit; match = pattern.exec(text)) {
-    const value = kind === "urls" ? trimUrl(match[0]) : match[0];
-    if (kind !== "urls" || value.length > 4) places.push({ from: match.index, to: match.index + value.length });
-  }
-  return places;
+  return out;
 }
 
 export function findAll(text: string, kind: ExtractKind): string[] {
-  return findPlaces(text, kind).map(({ from, to }) => text.slice(from, to));
+  const found = text.match(PATTERNS[kind]) ?? [];
+  return kind === "urls" ? found.map(trimUrl).filter((u) => u.length > 4) : found;
 }
 
-export function extract(text: string, options: ExtractOptions, language?: string): ExtractResult {
+export function extract(text: string, options: ExtractOptions): ExtractResult {
   const found = findAll(text, options.kind);
   let items = found;
   if (options.unique) {
@@ -84,7 +66,7 @@ export function extract(text: string, options: ExtractOptions, language?: string
       const value = (s: string) => Number(s.replace(/,/g, ""));
       items = items.slice().sort((a, b) => value(a) - value(b));
     } else {
-      const collator = new Intl.Collator(language, { numeric: true, sensitivity: "accent" });
+      const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "accent" });
       items = items.slice().sort(collator.compare);
     }
   }

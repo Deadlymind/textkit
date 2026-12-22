@@ -40,38 +40,12 @@ describe("title case", () => {
     expect(toTitleCase("using an iPhone at NASA")).toBe("Using an iPhone at NASA");
   });
 
-  it("leaves names out of a program alone, unless the whole line is in capitals", () => {
-    expect(toTitleCase("rename user_first_name to full name")).toBe("Rename user_first_name to Full Name");
-    expect(toTitleCase("RENAME USER_NAME")).toBe("Rename User_Name");
-  });
-
   it("fixes text that is all capitals", () => {
     expect(toTitleCase("THE LORD OF THE RINGS")).toBe("The Lord of the Rings");
   });
 
   it("handles each line and hyphenated words", () => {
     expect(toTitleCase("state-of-the-art design\nsecond line")).toBe("State-of-the-Art Design\nSecond Line");
-  });
-});
-
-describe("languages", () => {
-  it("gives a Turkish i its dot", () => {
-    expect(convertCase("istanbul ılık", "upper", "tr")).toBe("İSTANBUL ILIK");
-    expect(convertCase("iyi bir gün", "title", "tr")).toBe("İyi Bir Gün");
-    expect(convertCase("istanbul", "upper", "en")).toBe("ISTANBUL");
-  });
-
-  it("capitalises both letters of a Dutch ij", () => {
-    expect(convertCase("ijs en ijzer", "capitalize", "nl")).toBe("IJs En IJzer");
-  });
-
-  it("starts sentences after the marks of other scripts and after opening quotes", () => {
-    expect(toSentenceCase("¿qué tal? «bien», dijo. ¡vale!", "es")).toBe("¿Qué tal? «Bien», dijo. ¡Vale!");
-    expect(toSentenceCase("first line\n“second” line")).toBe("First line\n“Second” line");
-  });
-
-  it("names for programs do not depend on the language", () => {
-    expect(convertCase("item id", "constant", "tr")).toBe("ITEM_ID");
   });
 });
 

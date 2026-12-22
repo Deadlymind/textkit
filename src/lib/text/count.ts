@@ -1,7 +1,4 @@
-import { trimUrl } from "./extract";
 import { countGraphemes, splitLines } from "./segment";
-import { countSentences } from "./sentences";
-import { stopWords } from "./stopwords";
 
 export interface CountOptions {
   /** Silent reading speed, words per minute. */
@@ -10,7 +7,7 @@ export interface CountOptions {
   speakingWpm: number;
   /** Phrase length for the keyword table. */
   keywordSize: 1 | 2 | 3;
-  /** Leave out the common words of the language the text is in, such as "the" and "and". */
+  /** Leave out common English words such as "the" and "and". */
   excludeStopWords: boolean;
   /** Shortest word to list. */
   minWordLength: number;
@@ -85,18 +82,70 @@ export function countWords(text: string): number {
   return n;
 }
 
+const ABBREVIATIONS = new Set([
+  "mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "vs", "etc", "e.g", "i.e", "fig", "inc", "ltd", "co", "mt",
+  "gen", "col", "lt", "sgt", "rev", "approx", "est", "dept", "vol", "pp", "ca", "cf",
+]);
+
+const TERMINATOR = /[.!?…]+["'”’)\]]*(?=\s|$)|[。！？]+|[\r\n]+/g;
+const HAS_CONTENT = /[\p{L}\p{N}]/u;
+
+/** Count sentences: text ending in . ! ? … (or a line break), ignoring common abbreviations and initials. */
+export function countSentences(text: string): number {
+  let count = 0;
+  let start = 0;
+  TERMINATOR.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = TERMINATOR.exec(text)) !== null) {
+    const end = match.index + match[0].length;
+    if (match[0][0] === "." && match[0].replace(/["'”’)\]]/g, "") === "." && end < text.length) {
+      // A single full stop that is not at the very end: skip it after an abbreviation or an initial.
+      let wordStart = match.index;
+      while (wordStart > start && !/\s/.test(text[wordStart - 1])) wordStart -= 1;
+      const before = text.slice(wordStart, match.index).replace(/^[("'“‘[]+/, "");
+      const lower = before.toLowerCase();
+      if (ABBREVIATIONS.has(lower) || /^\p{Lu}$/u.test(before)) continue;
+      // "No. 5" is an abbreviation; a plain "No." ends a sentence.
+      if (lower === "no" && /^\s*\d/.test(text.slice(end, end + 8))) continue;
+      // "1." at the start of a line is a list marker, not a sentence.
+      if (/^\d{1,3}$/.test(before) && !HAS_CONTENT.test(text.slice(start, wordStart))) continue;
+    }
+    if (HAS_CONTENT.test(text.slice(start, match.index))) count += 1;
+    start = end;
+  }
+  if (start < text.length && HAS_CONTENT.test(text.slice(start))) count += 1;
+  return count;
+}
+
+const STOP_WORDS = new Set(
+  (
+    "a about above after again against all am an and any are aren't as at be because been before being below between " +
+    "both but by can can't cannot could couldn't did didn't do does doesn't doing don't down during each few for from " +
+    "further had hadn't has hasn't have haven't having he he'd he'll he's her here here's hers herself him himself his " +
+    "how how's i i'd i'll i'm i've if in into is isn't it it's its itself let's me more most mustn't my myself no nor " +
+    "not of off on once only or other ought our ours ourselves out over own same shan't she she'd she'll she's should " +
+    "shouldn't so some such than that that's the their theirs them themselves then there there's these they they'd " +
+    "they'll they're they've this those through to too under until up very was wasn't we we'd we'll we're we've were " +
+    "weren't what what's when when's where where's which while who who's whom why why's will with won't would wouldn't " +
+    "you you'd you'll you're you've your yours yourself yourselves also just get got us"
+  ).split(" "),
+);
+
+export function isStopWord(word: string): boolean {
+  return STOP_WORDS.has(word.toLowerCase().replace(/’/g, "'"));
+}
+
 /** The most frequent words or phrases, with their share of the text. */
 export function keywordDensity(
   words: string[],
   options: Pick<CountOptions, "keywordSize" | "excludeStopWords" | "minWordLength">,
   limit = 40,
-  language = "en",
 ): KeywordRow[] {
   const size = options.keywordSize;
   const lower = words.map((w) => w.toLowerCase().replace(/’/g, "'"));
   const counts = new Map<string, number>();
-  const common = stopWords(language);
-  const skip = (w: string) => (options.excludeStopWords && common.has(w)) || (size === 1 && w.length < options.minWordLength && !CJK_CHAR.test(w));
+  const skip = (w: string) =>
+    (options.excludeStopWords && STOP_WORDS.has(w)) || (size === 1 && w.length < options.minWordLength && !CJK_CHAR.test(w));
   const total = Math.max(0, lower.length - size + 1);
   for (let i = 0; i < total; i++) {
     // Phrases may contain small words in the middle, but not at either end.
@@ -141,20 +190,17 @@ export function smsInfo(text: string): SmsInfo {
 }
 
 const LINK = /\bhttps?:\/\/[^\s<>"']+/gi;
-// Flags, keycaps such as 1️⃣, and pictures with their skin tones, joined parts and region tags.
-// © and ® are ordinary characters unless a variation selector asks for the picture.
 const EMOJI =
-  /[\u{1f1e6}-\u{1f1ff}]{2}|[#*0-9]\ufe0f?\u20e3|(?![©®](?!\ufe0f))\p{Extended_Pictographic}(?:\ufe0f|[\u{1f3fb}-\u{1f3ff}]|[\u{e0020}-\u{e007f}]|\u200d\p{Extended_Pictographic})*/gu;
+  /[\u{1f1e6}-\u{1f1ff}]{2}|\p{Extended_Pictographic}(?:\ufe0f|[\u{1f3fb}-\u{1f3ff}]|\u200d\p{Extended_Pictographic})*/gu;
 
 /** Length the way X counts a post: every link is 23, every emoji is 2, wide scripts are 2 per character. */
 export function xWeightedLength(text: string): number {
   let total = 0;
   const rest = text
     .normalize("NFC")
-    .replace(LINK, (link) => {
+    .replace(LINK, () => {
       total += 23;
-      // The full stop after a link is not part of it.
-      return link.slice(trimUrl(link).length);
+      return "";
     })
     .replace(EMOJI, () => {
       total += 2;
@@ -182,7 +228,7 @@ function utf8Bytes(text: string): number {
   return bytes;
 }
 
-export function analyzeText(text: string, options: CountOptions = defaultCountOptions, language = "en"): TextStats {
+export function analyzeText(text: string, options: CountOptions = defaultCountOptions): TextStats {
   const characters = countGraphemes(text);
   let whitespace = 0;
   let crlf = 0;
@@ -228,7 +274,7 @@ export function analyzeText(text: string, options: CountOptions = defaultCountOp
     speakingSeconds: (words.length / Math.max(1, options.speakingWpm)) * 60,
     xLength: tooLongForX ? characters : xWeightedLength(text),
     sms: smsInfo(text),
-    keywords: keywordDensity(words, options, 40, language),
+    keywords: keywordDensity(words, options),
   };
 }
 

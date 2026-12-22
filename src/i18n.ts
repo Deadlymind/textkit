@@ -42,7 +42,6 @@ export function t(key: string, vars?: Values): string {
   const translated = words[normalizeKey(key)];
   return interpolate(translated ? variant(translated, "other") : key, vars);
 }
-/** `{count}` is written the way the language writes numbers: 1,204 or 1.204 or ١٬٢٠٤. */
 export function plural(
   n: number,
   one: string,
@@ -55,6 +54,6 @@ export function plural(
   const value = words[normalizeKey(key)];
   return interpolate(
     value ? variant(value, category) : Math.abs(n) === 1 ? one : other,
-    { ...vars, count: n.toLocaleString(language) },
+    { ...vars, count: n },
   );
 }

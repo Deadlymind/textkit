@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countSentences } from "./sentences";
-import { countWords } from "./count";
+import { countSentences, countWords } from "./count";
 import { defaultLoremOptions, defaultRandomOptions, defaultSlugOptions, loremIpsum, randomText, slugify, slugifyLines } from "./generate";
 
 describe("loremIpsum", () => {
@@ -63,8 +62,6 @@ describe("slugify", () => {
   it("can drop small words", () => {
     expect(slugify("The Lord of the Rings", { ...defaultSlugOptions, removeStopWords: true })).toBe("lord-rings");
     expect(slugify("To Be or Not to Be", { ...defaultSlugOptions, removeStopWords: true })).toBe("to-be-or-not-to-be");
-    expect(slugify("Don't Eat the Pie", { ...defaultSlugOptions, removeStopWords: true })).toBe("eat-pie");
-    expect(slugify("Der Kuchen für die Katze", { ...defaultSlugOptions, removeStopWords: true }, "de")).toBe("kuchen-katze");
   });
 
   it("limits the length at a word boundary", () => {

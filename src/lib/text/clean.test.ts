@@ -1,16 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { cleansNothing, cleanText, decodeEntities, defaultCleanOptions, findDoubledWords, findPunctuationSpaces, normalizeDashes, normalizeQuotes, removeAccents, removeInvisible, stripEmoji, stripHtml, unwrapLines, type CleanOptions } from "./clean";
+import { cleanText, decodeEntities, defaultCleanOptions, normalizeDashes, normalizeQuotes, removeAccents, removeInvisible, stripEmoji, stripHtml, unwrapLines, type CleanOptions } from "./clean";
 
 const off: CleanOptions = {
   stripHtml: false,
   removeInvisible: false,
-  quotes: "keep",
+  normalizeQuotes: false,
   normalizeDashes: false,
   removeAccents: false,
   stripEmoji: false,
   lineBreaks: "keep",
-  doubledWords: false,
-  punctuationSpaces: false,
   collapseSpaces: false,
   trimLines: false,
   collapseBlankLines: false,
@@ -32,20 +30,6 @@ describe("stripHtml", () => {
 
   it("leaves comparisons alone", () => {
     expect(stripHtml("if a < b and c > d").text).toBe("if a < b and c > d");
-  });
-
-  it("understands a > inside a quoted attribute", () => {
-    expect(stripHtml('<a title="a > b" href="#">link</a> and <img alt="5 > 3"> text').text).toBe("link and  text");
-    // A quote that is never closed does not swallow the rest.
-    expect(stripHtml('<p class="x>One</p><p>Two</p>').text).toBe("One\nTwo\n");
-  });
-
-  it("leaves addresses in angle brackets alone", () => {
-    expect(stripHtml("Jane <jane@pie.example> <https://pie.example>").text).toBe("Jane <jane@pie.example> <https://pie.example>");
-  });
-
-  it("reads the numbers old pages use for quotes and dashes", () => {
-    expect(decodeEntities("it&#146;s &#147;fine&#148; &#150; &#x80;5")).toBe("it’s “fine” – €5");
   });
 
   it("decodes entities", () => {
@@ -122,10 +106,6 @@ describe("unwrapLines", () => {
     expect(unwrapLines("Shopping:\n- milk and\n  eggs\n- bread\n1. first\n2. second").text).toBe("Shopping:\n- milk and eggs\n- bread\n1. first\n2. second");
   });
 
-  it("joins Chinese and Japanese lines without a gap", () => {
-    expect(unwrapLines("今日はとても\n良い天気です。").text).toBe("今日はとても良い天気です。");
-  });
-
   it("closes the gap in a word split by a hyphen", () => {
     expect(unwrapLines("a well-\nknown fact").text).toBe("a well-known fact");
   });
@@ -142,36 +122,6 @@ describe("cleanText", () => {
     expect(run("a\n\n\n\nb\n\nc", { collapseBlankLines: true })).toBe("a\n\nb\n\nc");
   });
 
-  it("leaves the indentation alone when only repeated spaces go", () => {
-    expect(run("if x:\n    print(  1 )", { collapseSpaces: true })).toBe("if x:\n    print( 1 )");
-  });
-
-  it("counts lines that hold only spaces as blank", () => {
-    expect(run("a\n  \n\t\n\nb", { collapseBlankLines: true })).toBe("a\n\nb");
-  });
-
-  it("removes words typed twice, but not the ones that belong twice", () => {
-    expect(run("Put the the pie in in the oven.", { doubledWords: true })).toBe("Put the pie in in the oven.");
-    expect(run("I know that that pie had had the the best crust.", { doubledWords: true })).toBe("I know that that pie had had the best crust.");
-    expect(findDoubledWords("yavaş yavaş gel", "tr")).toEqual([]);
-    expect(run("one the the the end of it", { doubledWords: true })).toBe("one the end of it");
-  });
-
-  it("closes gaps before punctuation, the French ones only before commas and full stops", () => {
-    expect(run("Pie , tea . Really ? The odds are 5 : 3 .", { punctuationSpaces: true })).toBe("Pie, tea. Really? The odds are 5 : 3.");
-    expect(findPunctuationSpaces("Vraiment ? Oui , bien sûr !", "fr")).toHaveLength(1);
-  });
-
-  it("curls quotes in the style of the text's own language", () => {
-    expect(run('She said "yes" and it\'s the truth of the matter.', { quotes: "curly" })).toBe("She said “yes” and it’s the truth of the matter.");
-    expect(run('Er sagte "ja" und das ist auch die Wahrheit für uns.', { quotes: "curly" })).toBe("Er sagte „ja“ und das ist auch die Wahrheit für uns.");
-  });
-
-  it("knows when it would change nothing", () => {
-    expect(cleansNothing(off)).toBe(true);
-    expect(cleansNothing(defaultCleanOptions)).toBe(false);
-  });
-
   it("removes line breaks", () => {
     expect(run("a\nb\n\n  c  \n", { lineBreaks: "remove" })).toBe("a b c");
   });
@@ -184,7 +134,7 @@ describe("cleanText", () => {
     const result = cleanText("<p>“Héllo”   wörld 🎉</p>", {
       ...off,
       stripHtml: true,
-      quotes: "straight",
+      normalizeQuotes: true,
       removeAccents: true,
       stripEmoji: true,
       collapseSpaces: true,
@@ -193,7 +143,7 @@ describe("cleanText", () => {
     expect(result.output).toBe('"Hello" world\n');
     expect(Object.fromEntries(result.steps.map((s) => [s.id, s.count]))).toMatchObject({
       stripHtml: 2,
-      quotes: 2,
+      normalizeQuotes: 2,
       removeAccents: 2,
       stripEmoji: 1,
     });

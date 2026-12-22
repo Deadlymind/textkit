@@ -8,8 +8,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const pages: { path: string; priority: number; changeFrequency: "weekly" | "monthly" | "yearly" }[] = [
     { path: "/", priority: 1, changeFrequency: "weekly" },
     { path: "/tools/", priority: 0.9, changeFrequency: "monthly" },
-    ...tools.map((tool) => ({ path: toolHref(tool.slug) as string, priority: 0.8, changeFrequency: "monthly" as const })),
-    { path: "/recipes/", priority: 0.8, changeFrequency: "monthly" },
+    ...tools.map((t) => ({ path: toolHref(t.slug) as string, priority: 0.8, changeFrequency: "monthly" as const })),
     { path: "/faq/", priority: 0.6, changeFrequency: "monthly" },
     { path: "/privacy/", priority: 0.3, changeFrequency: "yearly" },
   ];
