@@ -157,6 +157,15 @@ describe("word and character diff", () => {
     expect(text.length).toBeLessThan(1000);
     expect(text).toContain("unchanged characters");
   });
+
+  it("keeps both spellings beside what is hidden", () => {
+    const filler = "Word ".repeat(400);
+    const result = run(`${filler}old`, `${filler.toLowerCase()}new`, { mode: "word", ignoreCase: true, collapse: true });
+    const beside = (result.parts ?? []).filter((part) => part.t === 0 && !part.hiddenCharacters);
+    expect(beside).toHaveLength(1);
+    expect(beside[0].a).toContain("Word Word");
+    expect(beside[0].b).toBe(beside[0].a?.toLowerCase());
+  });
 });
 
 describe("large inputs", () => {
