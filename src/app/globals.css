@@ -167,6 +167,12 @@ table {
 html:has([data-bench]) {
   --k-toast-bottom: calc(4.6rem + env(safe-area-inset-bottom, 0px));
 }
+/* On a phone that row stays where it is while the page moves. The footer ends above it. */
+@media (max-width: 760px) {
+  html:has([data-bench]) {
+    --row-below: calc(3.9rem + env(safe-area-inset-bottom, 0px));
+  }
+}
 /* See DeskWait. */
 html[data-desk="waiting"] [data-desk-part] {
   visibility: hidden;

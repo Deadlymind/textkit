@@ -607,17 +607,24 @@ for (const half of [0, 1]) {
   });
 }
 
+/** Scrolls something up as far as the page goes, and says where it is then and whether a press would reach it. */
+const atTop = (one: Locator) =>
+  one.evaluate((element) => {
+    // More than once: buttons that stay at the lower edge of the window only move when the end of their sheet has come.
+    for (let i = 0; i < 5; i += 1) window.scrollBy({ top: element.getBoundingClientRect().top - 10, behavior: "instant" });
+    const { left, top, width, height } = element.getBoundingClientRect();
+    const free = element.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+    window.scrollTo({ top: 0, behavior: "instant" });
+    return { free, top: Math.round(top) };
+  });
+
 test("hidden characters are named and taken out", async ({ page }) => {
   await open(page, "/tools/hidden-characters/");
   await expect(page.getByText("eat more pie")).toBeVisible();
   // The buttons under a sheet can still be pressed when it has nearly left the window.
-  const reached = await page.getByRole("button", { name: "Paste", exact: true }).evaluate((button) => {
-    // More than once: the buttons stay at the lower edge of the window until the end of their sheet has come.
-    for (let i = 0; i < 5; i += 1) window.scrollBy({ top: button.getBoundingClientRect().top - 10, behavior: "instant" });
-    const { left, top, width, height } = button.getBoundingClientRect();
-    return { near: Math.round(top) <= 40, free: button.contains(document.elementFromPoint(left + width / 2, top + height / 2)) };
-  });
-  expect(reached).toEqual({ near: true, free: true });
+  const button = await atTop(page.getByRole("button", { name: "Paste", exact: true }));
+  expect(button.free).toBe(true);
+  expect(button.top).toBeLessThanOrEqual(40);
   await sheet(page).fill("pass\u200bword\u00a0for p\u0430ypal\u00ad.com\u202e");
   const table = page.getByRole("table");
   for (const name of ["Zero width space", "No-break space", "Soft hyphen", "Right-to-left override"]) await expect(table.getByText(name, { exact: true })).toBeVisible();
@@ -844,6 +851,8 @@ test("a phone keeps the chain and its buttons in one row", async ({ page }) => {
   expect(await overflow(page)).toEqual([]);
   await expect(page.getByRole("button", { name: "Keep this step" })).toBeInViewport({ ratio: 1 });
   await shoot(page, "app-chain-phone");
+  // The row of buttons at the lower edge leaves the end of the page free.
+  expect((await atTop(page.getByRole("link", { name: "Part of Loadout" }))).free).toBe(true);
   await page.getByRole("button", { name: "Recipes", exact: true }).click();
   await settle(page);
   await shoot(page, "app-recipe-menu-phone");
