@@ -422,6 +422,12 @@ test("no language cuts the words of the buttons under a result", async ({ page }
           });
         }, `${language} ${width}`)),
       );
+      // The step that is being tried out and the button that keeps it are in the window together.
+      const keep = await page.locator("[data-desk-part] > ol > li:last-child").evaluate((step) => {
+        const [first, last] = [step.firstElementChild, step.lastElementChild].map((part) => part?.getBoundingClientRect());
+        return Boolean(first && last && Math.min(first.left, last.left) >= 0 && Math.max(first.right, last.right) <= document.documentElement.clientWidth);
+      });
+      if (!keep) cut.push(`${language} ${width}: the button that keeps the step`);
       if (width === 360 && ["en", "de", "ru"].includes(language)) await shoot(page, `app-row-${language}-phone`);
     }
   }
@@ -634,6 +640,7 @@ test("a phone keeps the chain and its buttons in one row", async ({ page }) => {
   await expect(chips(page)).toHaveCount(3);
   await settle(page);
   expect(await overflow(page)).toEqual([]);
+  await expect(page.getByRole("button", { name: "Keep this step" })).toBeInViewport({ ratio: 1 });
   await shoot(page, "app-chain-phone");
   await page.getByRole("button", { name: "Recipes", exact: true }).click();
   await settle(page);

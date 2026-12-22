@@ -66,6 +66,23 @@
   .bar > ol > li {
     flex: none;
   }
+  /* The step that is being tried out makes room for the button that keeps it: both are in the window together. */
+  .bar > ol > .live {
+    max-width: 100%;
+  }
+  .trying {
+    flex: 0 1 auto;
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 0.65rem;
+  }
+  .trying strong {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .bar .live > button {
+    padding-inline: 0.5rem;
+  }
   /* Without steps there is nothing to show here, and the text can come up. */
   .bar > ol > .none {
     display: none;
