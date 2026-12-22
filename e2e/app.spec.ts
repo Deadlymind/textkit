@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { type Download, expect, type Locator, type Page, test } from "@playwright/test";
-import { overflow, settle, shoot, type Size, sizes, watch } from "./site";
+import { nameOf, overflow, report, routes, settle, shoot, type Size, sizes, watch } from "./site";
 
 const toolSlugs = ["text-cleaner", "word-counter", "case-converter", "line-tools", "find-replace", "text-diff", "text-extractor", "hidden-characters", "readability", "text-transform", "text-generator"];
 
@@ -459,6 +459,86 @@ test("no language cuts the words of the buttons under a result", async ({ page }
   expect(cut).toEqual([]);
 });
 
+/** Makes the words of the app as long as a wordy translation would. */
+const stretch = (page: Page) =>
+  page.evaluate(() => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const nodes: Text[] = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+    for (const node of nodes) {
+      const words = node.data.trim();
+      if (!/\p{L}{2,}/u.test(words) || node.parentElement?.closest("[data-kit], [translate=no]:not(html), [data-user-content], [aria-hidden=true], script, style, noscript, svg, textarea")) continue;
+      const length = Math.ceil(words.length * (words.length < 12 ? 1.6 : 1.4));
+      const longer = (words.includes(" ") ? `${words} ${words}` : words + words.toLowerCase()).slice(0, length).trim();
+      node.data = node.data.replace(words, () => longer);
+    }
+  });
+
+/** Words that are cut or stick out, and things to press that lie on top of each other. */
+const crowded = (page: Page) =>
+  page.evaluate(() => {
+    const list: string[] = [];
+    const say = (one: Element) => `${one.tagName.toLowerCase()} “${(one.getAttribute("aria-label") ?? one.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 60)}”`;
+    const seen = (one: HTMLElement) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && one.getBoundingClientRect().width > 2 && one.getBoundingClientRect().height > 2;
+    for (const element of document.querySelectorAll<HTMLElement>("body *")) {
+      if (element.closest("[data-kit], [data-user-content], [translate=no], [aria-hidden=true], svg, textarea, select")) continue;
+      const text = [...element.childNodes].find((node) => node.nodeType === 3 && (node.nodeValue ?? "").trim().length > 1);
+      if (!text || !seen(element)) continue;
+      const style = getComputedStyle(element);
+      const across = /hidden|clip/.test(style.overflowX) && element.scrollWidth > element.clientWidth + 1;
+      if (across || (style.webkitLineClamp !== "none" && element.scrollHeight > element.clientHeight + 2)) {
+        list.push(`cut: ${say(element)}`);
+        continue;
+      }
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const words = range.getBoundingClientRect();
+      const frame = (element.closest("button, a, summary, label, li, td, th, p, h1, h2, h3") ?? element).getBoundingClientRect();
+      if (words.right > frame.right + 1 || words.left < frame.left - 1) list.push(`sticks out: ${say(element)} by ${Math.round(Math.max(words.right - frame.right, frame.left - words.left))} px`);
+    }
+    /** The part of a thing that can be seen, and whether it floats above the page. */
+    const place = (one: HTMLElement) => {
+      let { left, top, right, bottom } = one.getBoundingClientRect();
+      let floats = false;
+      for (let up: HTMLElement | null = one; up; up = up.parentElement) {
+        const style = getComputedStyle(up);
+        if (/fixed|sticky/.test(style.position)) floats = true;
+        if (up === one || up === document.body || up === document.documentElement || style.overflowX === "visible") continue;
+        const box = up.getBoundingClientRect();
+        [left, top, right, bottom] = [Math.max(left, box.left), Math.max(top, box.top), Math.min(right, box.right), Math.min(bottom, box.bottom)];
+      }
+      return { one, left, top, right, bottom, floats };
+    };
+    const places = [...document.querySelectorAll<HTMLElement>("button, a[href], summary, select, input")].filter((one) => !one.closest("[data-kit]") && seen(one)).map(place);
+    places.forEach((a, index) => {
+      for (const b of places.slice(index + 1)) {
+        if (a.floats !== b.floats || a.one.contains(b.one) || b.one.contains(a.one)) continue;
+        const [wide, high] = [Math.min(a.right, b.right) - Math.max(a.left, b.left), Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)];
+        if (wide > 3 && high > 3) list.push(`on top of each other: ${say(a.one)} and ${say(b.one)}, ${Math.round(wide)} × ${Math.round(high)} px`);
+      }
+    });
+    return list;
+  });
+
+test("words of a longer language still fit everywhere", async ({ page }) => {
+  test.setTimeout(240_000);
+  const found: string[] = [];
+  for (const route of routes()) {
+    await page.setViewportSize(sizes.desktop);
+    await open(page, route);
+    await settle(page);
+    await stretch(page);
+    for (const [name, size] of Object.entries({ ...sizes, laptop: { width: 1024, height: 768 }, small: { width: 360, height: 740 } })) {
+      await page.setViewportSize(size);
+      await page.waitForTimeout(200);
+      found.push(...[...(await overflow(page)), ...(await crowded(page))].map((one) => `${name} ${route}: ${one}`));
+      if (name !== "small") await shoot(page, `app-long-${nameOf(route)}-${name}`, name !== "tablet");
+    }
+  }
+  report("app-long-words", found);
+  expect(found).toEqual([]);
+});
+
 test("hidden characters are named and taken out", async ({ page }) => {
   await open(page, "/tools/hidden-characters/");
   await expect(page.getByText("eat more pie")).toBeVisible();
@@ -512,6 +592,8 @@ test("wrong files, broken patterns and empty sheets explain themselves", async (
   await expect(page.getByRole("textbox", { name: "Clean text" })).toHaveValue("one two");
   await sheet(page, "Messy text").click();
   const chooser = page.waitForEvent("filechooser");
+  // Once through the page, so that the browser knows who answers the file window before the key arrives.
+  await page.evaluate(() => undefined);
   await page.keyboard.press("Control+o");
   await (await chooser).setFiles(file("holiday.txt", Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 1, 0, 2, 0, 0, 7, 0, 0])));
   await expect(page.getByText(/holiday\.txt/)).toBeVisible();

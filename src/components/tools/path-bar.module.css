@@ -75,13 +75,19 @@
     grid-template-columns: minmax(0, 1fr);
     padding-inline: 0.65rem;
   }
-  .trying strong {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  /* Its words go on in a second line instead of being cut. Only what somebody typed can be longer than that. */
+  .bar .trying small {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
   .bar .live > button {
+    max-width: 55vw;
     padding-inline: 0.5rem;
+    text-align: start;
+    white-space: normal;
   }
   /* Without steps there is nothing to show here, and the text can come up. */
   .bar > ol > .none {
