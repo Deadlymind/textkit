@@ -2,7 +2,7 @@
 
 import { ArrowLeft, ArrowRight, CircleSlash, SlidersHorizontal, Undo2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Menu } from "@/components/ui/menu";
 import { rtl, t } from "@/i18n";
 import { describeStep } from "@/lib/describe";
@@ -87,6 +87,15 @@ export function Chain({ stages, vertical, open, children }: { stages: readonly S
   const desk = useDesk();
   const list = useRef<HTMLOListElement>(null);
   const { steps } = desk.state;
+
+  // On a phone the steps stand in one row that scrolls: the one at work should be in sight.
+  useEffect(() => {
+    const row = list.current;
+    const here = row?.querySelector(":scope > [data-open]") ?? row?.lastElementChild;
+    if (!row || !here || !steps.length || row.scrollWidth <= row.clientWidth) return;
+    const [frame, box] = [row.getBoundingClientRect(), here.getBoundingClientRect()];
+    row.scrollLeft += rtl() ? box.right - frame.right + 16 : box.left - frame.left - 16;
+  }, [steps, open]);
 
   const press = (event: KeyboardEvent<HTMLLIElement>, step: Step, index: number) => {
     // Only on the chip itself, not in its open menu.

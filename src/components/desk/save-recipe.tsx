@@ -45,7 +45,7 @@ function Form({ steps, onDone }: { steps: readonly Step[]; onDone: () => void })
           </li>
         ))}
       </ol>
-      <TextBox label={t("Name")} value={name} onChange={setName} autoFocus error={trimmed ? undefined : t("Give the recipe a name.")} />
+      <TextBox label={t("Name")} value={name} onChange={setName} error={trimmed ? undefined : t("Give the recipe a name.")} />
       {taken ? <p className={s.note}>{t("There is a recipe with this name already. Saving replaces it.")}</p> : null}
       <p className={s.row}>
         <Button kind="main" type="submit" disabled={!trimmed}>
@@ -60,17 +60,25 @@ function Form({ steps, onDone }: { steps: readonly Step[]; onDone: () => void })
 }
 
 /** Keep the steps of a chain under a name, to use them on another text. */
-export function SaveRecipe({ steps, className }: { steps: readonly Step[]; className?: string }) {
+export function SaveDialog({ steps, open, onClose }: { steps: readonly Step[]; open: boolean; onClose: () => void }) {
+  useLocale();
+  return (
+    <Dialog open={open} onClose={onClose} title={t("Save as recipe")}>
+      <Form steps={steps} onDone={onClose} />
+    </Dialog>
+  );
+}
+
+/** The same with a button that opens it. */
+export function SaveRecipe({ steps }: { steps: readonly Step[] }) {
   useLocale();
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button icon={BookmarkPlus} className={className} onClick={() => setOpen(true)}>
+      <Button icon={BookmarkPlus} onClick={() => setOpen(true)}>
         {t("Save as recipe")}
       </Button>
-      <Dialog open={open} onClose={() => setOpen(false)} title={t("Save as recipe")}>
-        <Form steps={steps} onDone={() => setOpen(false)} />
-      </Dialog>
+      <SaveDialog steps={steps} open={open} onClose={() => setOpen(false)} />
     </>
   );
 }

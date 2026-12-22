@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { exportName } from "@/components/desk/files";
 import { useJob } from "@/components/desk/use-job";
+import o from "@/components/options/options.module.css";
 import { Check, Choice, Group, NumberBox } from "@/components/ui/fields";
 import { plural, t } from "@/i18n";
 import { byteCount, diagnostic, duration, number, percent, statistic } from "@/lib/presentation";
@@ -198,7 +199,7 @@ export function Counter() {
         }}
         optionsName={t("How to count")}
         options={
-          <div className={s.panel}>
+          <div className={o.panel}>
             <Group title={t("Time")}>
               <NumberBox label={t("Reading speed (words/min)")} value={options.readingWpm} min={50} max={1000} onChange={(readingWpm) => set({ readingWpm })} />
               <NumberBox label={t("Speaking speed (words/min)")} value={options.speakingWpm} min={50} max={400} onChange={(speakingWpm) => set({ speakingWpm })} />

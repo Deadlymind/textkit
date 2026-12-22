@@ -23,9 +23,7 @@
 }
 .text h2 {
   max-width: 15ch;
-  font-size: clamp(2.1rem, 4.6vw, 4.25rem);
-  letter-spacing: -0.05em;
-  line-height: 0.98;
+  font-size: calc(clamp(2.1rem, 4.6vw, 4.25rem) * var(--big));
 }
 .text > p {
   max-width: 34rem;
@@ -164,7 +162,6 @@
   font-size: 1.75rem;
   font-weight: 800;
   letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
 }
 .figure figcaption > span {
   color: var(--band-muted);

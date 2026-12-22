@@ -9,6 +9,7 @@ import { defaultDiffOptions, type DiffOptions } from "@/lib/text/diff";
 import { defaultLoremOptions, defaultRandomOptions, type LoremOptions, type RandomOptions } from "@/lib/text/generate";
 import { defaultStepOptions, withStep, type Step, type StepOptions, type StepTool } from "@/lib/text/steps";
 import type { ToolSlug } from "@/lib/tools";
+import { deskFlag } from "./desk-wait";
 
 /** The options of the tools that report on a text or make one instead of changing it. */
 export interface OtherOptions {
@@ -135,6 +136,16 @@ export function DeskProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (ready && empty && savedAt !== null) void forget();
   }, [ready, empty, savedAt, forget]);
+  useEffect(() => {
+    if (!ready) return;
+    delete document.documentElement.dataset.desk;
+    try {
+      if (empty) localStorage.removeItem(deskFlag);
+      else localStorage.setItem(deskFlag, "1");
+    } catch {
+      // Without storage there is nothing to come back to either.
+    }
+  }, [ready, empty]);
 
   const change = useCallback(
     (next: (now: DeskState) => DeskState, label?: string) => {

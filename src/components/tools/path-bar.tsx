@@ -1,10 +1,11 @@
 "use client";
 
-import { BookOpen, Check, Plus, Redo2, Undo2 } from "lucide-react";
+import { BookmarkPlus, BookOpen, Check, Plus, Redo2, Undo2 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { Chain, StepWords } from "@/components/desk/chain";
 import { useDesk } from "@/components/desk/desk";
-import { SaveRecipe } from "@/components/desk/save-recipe";
+import { SaveDialog } from "@/components/desk/save-recipe";
 import { Button } from "@/components/ui/button";
 import { Menu } from "@/components/ui/menu";
 import { t } from "@/i18n";
@@ -16,7 +17,7 @@ import { useLocale } from "@/use-locale";
 import s from "./path-bar.module.css";
 
 /** The recipes of the visitor and the ones that come with the app, to put at the end of the chain. */
-function RecipeMenu({ onRun }: { onRun: (name: string, steps: readonly Step[]) => void }) {
+function RecipeMenu({ onRun, onSave }: { onRun: (name: string, steps: readonly Step[]) => void; onSave?: () => void }) {
   const { recipes } = useShelf();
   return (
     <Menu kind="quiet" label={t("Recipes")} icon={BookOpen}>
@@ -27,6 +28,20 @@ function RecipeMenu({ onRun }: { onRun: (name: string, steps: readonly Step[]) =
         };
         return (
           <>
+            {onSave ? (
+              // On a phone there is no room for the button beside the menu.
+              <button
+                type="button"
+                className={s.saveHere}
+                onClick={() => {
+                  close();
+                  onSave();
+                }}
+              >
+                <BookmarkPlus size={18} aria-hidden="true" />
+                {t("Save as recipe")}
+              </button>
+            ) : null}
             <p>{t("Put the steps of a recipe at the end of the chain.")}</p>
             {recipes.map((recipe) => (
               <button key={recipe.id} type="button" data-user-content="" onClick={() => run(recipe.name, recipe.steps)}>
@@ -65,8 +80,10 @@ export function PathBar({ base, stages, live, editing = false, onKeep, instead }
   useLocale();
   const desk = useDesk();
   const { steps } = desk.state;
+  const [saving, setSaving] = useState(false);
   const trying = live && !editing ? live : null;
   const useful = trying && !doesNothing(trying);
+  const save = steps.length || useful ? () => setSaving(true) : undefined;
 
   const run = (name: string, more: readonly Step[]) => {
     desk.edit(null);
@@ -76,7 +93,7 @@ export function PathBar({ base, stages, live, editing = false, onKeep, instead }
   useCommands([{ id: "keep", title: t("Keep this step"), group: t("Steps"), keys: "mod+enter", run: () => onKeep?.(), when: Boolean(useful && onKeep) }]);
 
   return (
-    <div className={s.bar}>
+    <div className={s.bar} data-desk-part="">
       {instead ? (
         <p className={s.none}>{instead}</p>
       ) : (
@@ -108,9 +125,14 @@ export function PathBar({ base, stages, live, editing = false, onKeep, instead }
         <Button kind="quiet" icon={Redo2} bare disabled={!desk.canRedo} title={desk.canRedo ? t("Redo") : t("Nothing to redo")} onClick={desk.redo}>
           {t("Redo")}
         </Button>
-        {instead ? null : <RecipeMenu onRun={run} />}
-        {steps.length || useful ? <SaveRecipe steps={useful ? [...steps, trying] : steps} /> : null}
+        {instead ? null : <RecipeMenu onRun={run} onSave={save} />}
+        {save ? (
+          <Button icon={BookmarkPlus} className={s.save} onClick={save}>
+            {t("Save as recipe")}
+          </Button>
+        ) : null}
       </div>
+      <SaveDialog steps={useful ? [...steps, trying] : steps} open={saving} onClose={() => setSaving(false)} />
     </div>
   );
 }

@@ -39,7 +39,7 @@ export function Rhythm() {
   };
   if (!bar) return null;
   return (
-    <section className={`${s.rhythm} wrap`} aria-labelledby="rhythm-title">
+    <section className={`${s.rhythm} wrap`} aria-labelledby="rhythm-title" data-desk-part="">
       <div className={s.head}>
         <h2 id="rhythm-title">{t("Every sentence is a bar.")}</h2>
         <p>{t("Bars of one height sound dull, and a tower is a sentence that people start twice. These are the sentences on your sheet.")}</p>

@@ -1,11 +1,3 @@
-.panel {
-  display: grid;
-  gap: 1.35rem;
-  align-content: start;
-}
-.panel > button {
-  justify-self: start;
-}
 .sheet {
   min-width: 0;
   background: var(--sheet);
@@ -73,6 +65,13 @@
 .split {
   min-width: 40rem;
 }
+/* The columns with the numbers of the lines */
+.sheet col.count {
+  width: 3.4rem;
+}
+.sheet col.sign {
+  width: 1.6rem;
+}
 .sheet td {
   padding: 0.28rem 0.9rem 0.2rem;
   line-height: 1.55;
@@ -89,10 +88,8 @@
 .sheet tr[data-t="equal"] {
   color: var(--muted);
 }
-/* The numbers of the lines */
 .split td:nth-child(odd):not([colspan]),
 .inline td:nth-child(-n + 3):not([colspan]) {
-  width: 3.6rem;
   padding-inline: 0.4rem 0.6rem;
   color: var(--muted);
   font-size: 0.8438rem;
@@ -103,7 +100,6 @@
   -webkit-user-select: none;
 }
 .inline td:nth-child(3):not([colspan]) {
-  width: 1.8rem;
   padding-inline: 0;
   color: var(--ink);
   font-size: 1.0625rem;

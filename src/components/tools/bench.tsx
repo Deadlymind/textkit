@@ -1,6 +1,6 @@
 "use client";
 
-import { SlidersHorizontal, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
@@ -77,7 +77,7 @@ export function Bench({ sheets = [], result, options, optionsName, actions, belo
   };
   const tabs = sheets.length ? [...sheets, result] : [];
   return (
-    <div className={s.bench} data-layout={layout} data-open={open || undefined}>
+    <div className={s.bench} data-layout={layout} data-open={open || undefined} data-desk-part="">
       {tabs.length ? (
         <div className={s.tabs} role="group" aria-label={t("Show")}>
           {tabs.map((pane) => (
@@ -126,7 +126,6 @@ export function Bench({ sheets = [], result, options, optionsName, actions, belo
               setTimeout(() => drawer.current?.querySelector<HTMLElement>("div button, input, select")?.focus({ preventScroll: true }), 0);
             }}
           >
-            <SlidersHorizontal size={18} aria-hidden="true" />
             <span>{t("Options")}</span>
           </button>
           {actions}

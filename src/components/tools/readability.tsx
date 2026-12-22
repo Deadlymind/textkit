@@ -6,6 +6,7 @@ import { exportName } from "@/components/desk/files";
 import { SentenceBars } from "@/components/desk/sentence-bars";
 import { showPlace, type MarkLayer } from "@/components/desk/sheet";
 import { useJob } from "@/components/desk/use-job";
+import o from "@/components/options/options.module.css";
 import { Button } from "@/components/ui/button";
 import { Group, NumberBox } from "@/components/ui/fields";
 import { plural, t } from "@/i18n";
@@ -182,7 +183,7 @@ export function Readability() {
         }}
         optionsName={t("Long sentences")}
         options={
-          <div className={s.panel}>
+          <div className={o.panel}>
             <NumberBox label={t("Mark sentences with more than")} unit={t("words")} value={long} min={5} max={200} onChange={(next) => desk.setOptions("readability", { long: next })} />
             <Group title={longest.length ? plural(longest.length, "{count} sentence is longer", "{count} sentences are longer") : t("No sentence is longer")}>
               {longest.length ? (

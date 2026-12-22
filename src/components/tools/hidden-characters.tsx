@@ -81,7 +81,7 @@ export function HiddenCharacters() {
       bench={bench}
       about="plain"
       layers={layers}
-      views={["list", "plain", "changes"]}
+      views={["list", "plain"]}
       listName={t("Found")}
       list={<Found result={result} />}
       note={result ? plural(result.count, "{count} of {total} taken care of", "{count} of {total} taken care of", { total: number(total) }) : ""}

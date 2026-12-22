@@ -1,172 +1,72 @@
+![A sheet of paper with the minutes of a pie club. Double spaces, a repeated line and mixed quotes are highlighted, and beside each of them stands the button that fixes it.](.github/screenshot.jpg)
+
 # TextKit
 
-**Live site: [textkit.deadlymind.com](https://textkit.deadlymind.com)**
+Put your text down, it tells you what it needs. TextKit reads a text, marks what stands out with a highlighter and puts the button that fixes it right beside it. Eleven tools go further from there, each step can be changed later, and a chain of steps can be kept as a recipe for the next hundred files.
 
-A free set of online text tools that runs entirely in the browser: count, convert, sort, replace, compare, clean, generate, extract and transform text. There is no backend, database, authentication, analytics or paid API. Text is processed on the user's device and never uploaded.
+**[textkit.deadlymind.com](https://textkit.deadlymind.com)** is free, needs no account and works without a connection.
 
-## Features
+## What it does
 
-Nine tools, each on its own page with its own URL, title and description, plus a searchable index at `/tools/`.
+The front page finds doubled lines and words, double spaces, mixed quotes, hidden and look-alike characters, hard-wrapped lines, wide gaps, stray HTML and text in capitals, and fixes them one by one or all at once.
 
-- **Word and character counter** (`/tools/word-counter/`): words, characters with and without spaces, sentences, paragraphs, lines, reading and speaking time, keyword density, and length limits for posts, SMS messages (GSM-7 and Unicode segments), meta titles and descriptions. Characters are counted by grapheme, so an emoji or an accented letter counts once.
-- **Case converter** (`/tools/case-converter/`): UPPER, lower, Title Case with small-word rules, Sentence case, camelCase, PascalCase, snake_case, kebab-case, CONSTANT_CASE, dot.case, alternating and inverse.
-- **Line tools** (`/tools/line-tools/`): sort A–Z, Z–A, natural, by length or numeric, shuffle, remove duplicates (ignore case or spaces, keep the first or the last), remove empty lines, trim, add a prefix or suffix, number lines, reverse the order, and split or join by a delimiter. The steps run in one pass, top to bottom.
-- **Find and replace** (`/tools/find-replace/`): plain text or regular expressions with capture groups, match case, whole words, `\n` and `\t` escapes, and a preview of every match in context.
-- **Text diff** (`/tools/text-diff/`): compare two texts by line, word or character, side by side or inline, ignoring case or whitespace, with unchanged parts collapsed.
-- **Text cleaner** (`/tools/text-cleaner/`): collapse spaces, strip HTML, rejoin hard-wrapped lines or remove line breaks, straighten quotes and dashes, remove accents, remove zero-width and other non-printing characters, and strip emoji.
-- **Text generators** (`/tools/text-generator/`): lorem ipsum by words, sentences or paragraphs, URL slugs (one per line), and random characters or words.
-- **Text extractors** (`/tools/text-extractor/`): pull out emails, URLs, numbers, hashtags and mentions, deduplicated and optionally sorted.
-- **Text transforms** (`/tools/text-transform/`): reverse (characters, words, lines), repeat, truncate with an ellipsis, and wrap at a column.
+| Tool | Address | |
+| --- | --- | --- |
+| Text cleaner | `/tools/text-cleaner/` | Spaces, line breaks, quotes, dashes, accents, doubled words, HTML tags, emoji |
+| Word counter | `/tools/word-counter/` | Words, characters, sentences, reading time, length limits, keywords |
+| Case converter | `/tools/case-converter/` | Thirteen styles from Title Case to `snake_case` |
+| Line tools | `/tools/line-tools/` | Sort, remove duplicates, trim, number, prefix, split and join |
+| Find and replace | `/tools/find-replace/` | Plain text or regular expressions with groups, every match in context |
+| Text diff | `/tools/text-diff/` | By line, word or character, side by side or inline |
+| Text extractors | `/tools/text-extractor/` | Emails, links, numbers, hashtags, mentions |
+| Hidden character finder | `/tools/hidden-characters/` | Zero-width, non-breaking, control and look-alike characters, with their names |
+| Readability checker | `/tools/readability/` | Every sentence as a bar, LIX and reading ease |
+| Text transforms | `/tools/text-transform/` | Reverse, repeat, shorten, wrap |
+| Text generators | `/tools/text-generator/` | Lorem ipsum, slugs, random text |
 
-Every tool can:
-
-- take text typed, pasted, or opened from a text file (button or drag and drop, up to 25 MB);
-- copy the result or download it as a file;
-- **send the result to another tool**, so the tools chain: clean, then sort, then count;
-- keep the text while you move between tools (it stays in the tab's `sessionStorage`, up to 500,000 characters);
-- handle a few megabytes of text without freezing, because the work runs in a Web Worker.
-
-Also included: landing page, FAQ (with FAQPage JSON-LD), privacy policy, light and dark mode, Open Graph image, `sitemap.xml`, `robots.txt` and a web manifest.
-
-## Tech stack
-
-Next.js 16 (App Router, static export) · TypeScript · Tailwind CSS v4 · shadcn/ui (Radix) · Lucide icons · next-themes · Sonner · Vitest
-
-## Getting started
-
-Requirements: Node.js 20.9 or newer.
-
-```bash
-npm install
-npm run dev
-```
-
-Open http://localhost:3000. Some links to try: http://localhost:3000/tools/ for the index, http://localhost:3000/tools/case-converter/?case=snake or http://localhost:3000/tools/text-generator/?mode=slug to open a tool in a given mode.
-
-### Scripts
-
-| Script              | What it does                                                         |
-| ------------------- | -------------------------------------------------------------------- |
-| `npm run dev`       | Starts the development server                                        |
-| `npm run build`     | Builds the static site into `out/`, then runs the export fix below   |
-| `npm start`         | Serves `out/` locally (runs `npx serve`)                             |
-| `npm run lint`      | Runs ESLint                                                          |
-| `npm run typecheck` | Generates route types and runs `tsc --noEmit`                        |
-| `npm test`          | Runs the unit tests of the text library (Vitest)                     |
-| `npm run check`     | Runs lint, type check, tests and build together                      |
-
-## Configuration
-
-| Variable               | Purpose                                                                                                   |
-| ---------------------- | --------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SITE_URL` | Your production URL, for example `https://textkit.example.com`. Used for canonical URLs, Open Graph, the sitemap and robots.txt. Defaults to `http://localhost:3000`. **Set it at build time.** |
-
-```bash
-NEXT_PUBLIC_SITE_URL=https://your-domain.com npm run build
-```
-
-On Windows PowerShell:
-
-```powershell
-$env:NEXT_PUBLIC_SITE_URL="https://your-domain.com"; npm run build
-```
-
-## Deployment
-
-`next.config.ts` sets `output: "export"`, so `npm run build` produces a fully static site in `out/` that any static host can serve. The site uses trailing slashes (`/tools/word-counter/` maps to `/tools/word-counter/index.html`), so no rewrites are needed.
-
-### Vercel
-
-1. Import the repository in Vercel. The Next.js preset is detected automatically.
-2. Add the `NEXT_PUBLIC_SITE_URL` environment variable.
-3. Deploy. Vercel serves the static export.
-
-### Netlify
-
-- Build command: `npm run build`
-- Publish directory: `out`
-- Environment variable: `NEXT_PUBLIC_SITE_URL`
-
-### Cloudflare Pages
-
-- Framework preset: None
-- Build command: `npm run build`
-- Build output directory: `out`
-- Environment variables: `NEXT_PUBLIC_SITE_URL`, and `NODE_VERSION=20` if needed
-
-### GitHub Pages
-
-Deploy the `out/` folder, for example with the `actions/upload-pages-artifact` and `actions/deploy-pages` actions after running `npm ci && npm run build`. Add an empty `out/.nojekyll` file so the `_next` folder is served.
-
-The site expects to be served from the root of a domain (a custom domain or a `username.github.io` repository). To serve it from a project subpath such as `/textkit`, add `basePath: "/textkit"` to `next.config.ts`, include the subpath in `NEXT_PUBLIC_SITE_URL`, and update the absolute paths in `src/app/manifest.ts` and the sitemap link in `src/components/site/site-footer.tsx`.
-
-### Any other static host (S3, nginx, Apache, …)
-
-Upload the contents of `out/`. Serve `404.html` for unknown paths. For nginx:
-
-```nginx
-location / {
-  try_files $uri $uri/ $uri.html =404;
-}
-error_page 404 /404.html;
-```
-
-### Building on Windows
-
-Next.js 16.5 writes the per-page prefetch files of a static export with Windows path separators, which breaks client-side navigation (the next page stays empty). `scripts/fix-export.mjs` runs automatically after `npm run build` and renames those files. It does nothing on macOS and Linux, where the export is already correct.
-
-## Project structure
-
-```
-src/
-  app/
-    (site)/               Pages that share the header and footer
-      page.tsx            Landing page
-      tools/page.tsx      Tool index with search
-      tools/<slug>/       One page per tool
-      faq/, privacy/
-    layout.tsx            Root layout, metadata, fonts, theme and toasts
-    sitemap.ts, robots.ts, manifest.ts, icon.svg, not-found.tsx
-  components/
-    tool/                 The nine tools and what they share: text panels, option
-                          controls, the shared text store and the worker client
-    tools/                Tool index (search)
-    landing/              Landing page start box
-    site/                 Header, footer, logo, theme toggle
-    ui/                   shadcn/ui components
-  lib/
-    text/                 The text library: pure functions with unit tests
-      count.ts            Words, characters, sentences, limits, keyword density
-      case.ts             Case conversion
-      lines.ts            Sort, deduplicate, trim, number, join and split lines
-      replace.ts          Find and replace, match preview
-      diff.ts             Line, word and character diff (Myers)
-      clean.ts            Clean-up steps
-      generate.ts         Lorem ipsum, slugs, random text
-      extract.ts          Emails, URLs, numbers, hashtags, mentions
-      transform.ts        Reverse, repeat, truncate, wrap
-      segment.ts          Grapheme and line helpers, seeded random numbers
-      engine.ts           One entry point that runs any job
-      engine.worker.ts    The Web Worker around it
-    tools.ts              Tool list: slugs, titles, descriptions, page copy
-    faq.ts, site.ts
-scripts/
-  fix-export.mjs          Post-build fix for static exports built on Windows
-  make-og.mjs             Regenerates public/og.png (uses sharp, installed with Next.js)
-public/og.png             Open Graph image
-```
-
-Everything in `src/lib/text/` is a pure function of its input and options, with no DOM access, so the same code runs in the worker, on the main thread as a fallback, and in the tests. Each tool page sends a job to the worker and shows the newest result; a job that is superseded by newer input is dropped, and a slow one is cancelled by restarting the worker.
+- **Chains.** The result of one tool is the text of the next. The steps stand above the sheets and can be opened, moved, switched off or taken out; everything after them is worked out anew. Undo and redo cover all of it.
+- **Recipes.** A chain with a name runs on a new text or on up to 300 files at once, which come back as a ZIP. Recipes are shared as small files.
+- **Files.** Text files up to 25 MB, in UTF-8, UTF-16 or an old Windows encoding. Windows line breaks are given back on saving.
+- **Twenty languages**, light and dark, a command palette (Ctrl K) and shortcuts for everything (press `?`).
 
 ## Privacy
 
-Nothing a user types, pastes or opens is sent anywhere. The app is static HTML, CSS and JavaScript. Files are read with the browser File API, and downloads are generated locally. Two things are stored in the browser: the light or dark theme preference in `localStorage`, and the text being worked on in `sessionStorage`, so that it follows the user from one tool to the next. The session copy is removed when the tab is closed.
+The app is a folder of static files. There is no server that could receive a text, no account, no analytics and no cookies. The text in progress, the recipes and the favourites are kept in the IndexedDB of the browser so that a reload loses nothing. The privacy page lists what is kept at the moment and clears it with one button.
 
-## Limitations
+## How it is built
 
-- Built for text up to a few megabytes. Above 1,000,000 characters the input box shows a read-only preview of the first 300,000 characters (the whole text is still processed), and results longer than 300,000 characters are shown in part; copy and download always include everything.
-- Text longer than 500,000 characters is not kept in `sessionStorage`, so it does not survive a page reload.
-- The diff is exact for ordinary edits. For two very large texts with thousands of differences it falls back to an approximate comparison, and says so.
-- Regular expressions use the JavaScript flavour. A pattern that takes too long is stopped after 30 seconds.
-- Word, sentence and reading-time figures are estimates based on spaces and punctuation, so they are less accurate for languages written without spaces between words.
-- Extractors match common shapes of emails, URLs and numbers; they do not validate that an address exists.
+Next.js (App Router, static export), React and TypeScript, with plain CSS modules and no component library. The type is Epilogue.
+
+```
+src/app/                  Pages, one folder per address
+src/components/desk/      The text in progress and its steps, the sheet with its marks, the worker client
+src/components/home/      The front page
+src/components/tools/     The workspace all tools share, and the eleven tools
+src/components/options/   The options of every kind of step, used by tools and recipes
+src/components/recipes/   Recipes, one text or many files
+src/lib/text/             The engine: pure functions with their unit tests
+src/kit/                  Shared by all Loadout apps: palette, storage, files, sending work between apps
+```
+
+`src/lib/text/` never touches the page. `steps.ts` runs a chain, `findings.ts` reads a text for the front page, `engine.ts` is the one door to all of it. Short jobs run at once, long ones in a Web Worker, where a newer job replaces an older one and a regular expression that does not come to an end is stopped after eight seconds.
+
+The page never stores the text it shows: it stores the text it started from and the steps. That is why a step in the middle can still be changed.
+
+```bash
+npm install
+npm run dev         # http://localhost:3000
+npm run check       # lint, types, unit tests and build
+npm run build && npx playwright test   # the built site in a real browser
+```
+
+`npm run build` writes the finished site to `out/`, ready for any static host. Set `NEXT_PUBLIC_SITE_URL` to the address it will have; canonical links, the sitemap and the social cards use it. The build expects to be served from the root of a domain.
+
+## Limits
+
+- Above 1,000,000 characters the sheet shows the beginning and is read-only. Everything is still processed, copied and saved.
+- Marks in the text are drawn up to 60,000 characters.
+- Two very large texts with thousands of differences are compared roughly in the middle, and the page says so.
+- Extractors recognise the usual shapes of addresses and links. They do not check that an address exists.
+- The random text generator is made for test data, not for passwords.
+
+TextKit is part of [Loadout](https://deadlymind.com/loadout), a set of free apps that work in the browser.

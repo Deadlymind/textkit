@@ -11,9 +11,7 @@
   align-self: start;
 }
 .recipe h2 {
-  font-size: clamp(2.1rem, 4.6vw, 4.25rem);
-  letter-spacing: -0.05em;
-  line-height: 0.98;
+  font-size: calc(clamp(2.1rem, 4.6vw, 4.25rem) * var(--big));
 }
 .recipe > p {
   color: var(--muted);

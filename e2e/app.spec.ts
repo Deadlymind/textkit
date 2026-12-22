@@ -81,7 +81,7 @@ for (const size of ["desktop", "phone"] as const) {
     test("an edited sample is changed, exported and still there after a reload", async ({ page }) => {
       const problems = watch(page);
       await page.goto("/tools/line-tools/");
-      const text = sheet(page);
+      const text = sheet(page, "Your lines");
       await text.fill("pear\napple\npear\n\nfig");
       if (size === "phone") await page.getByRole("button", { name: "Result", exact: true }).click();
       const result = page.getByRole("textbox", { name: "Result" });
@@ -138,9 +138,10 @@ test("the whole front page works from the keyboard", async ({ page }) => {
   await expect(notes).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "Nothing left to fix." })).toBeVisible();
   // The steps that were taken can be taken out with Delete.
+  // The first one took care of the hidden character and of the look-alike letter, so both notes are back.
   await chips(page).first().focus();
   await page.keyboard.press("Delete");
-  await expect(notes).toHaveCount(2);
+  await expect(notes).toHaveCount(3);
 });
 
 test("a chain grows from tool to tool, and every step in it can be changed", async ({ page }) => {
@@ -157,7 +158,7 @@ test("a chain grows from tool to tool, and every step in it can be changed", asy
   await shoot(page, "app-continue-menu");
   await page.getByRole("button", { name: "Case converter" }).click();
   await expect(page).toHaveURL(/\/tools\/case-converter\/$/);
-  await page.getByRole("radio", { name: /^Upper case/ }).check();
+  await page.getByRole("radio", { name: /^UPPER CASE/ }).check();
   await expect(page.getByRole("textbox", { name: "Result" })).toHaveValue(/THE LEMON TART WON THE VOTE/);
   await page.keyboard.press("Control+Enter");
   const steps = await chips(page).count();
@@ -189,9 +190,11 @@ test("a chain grows from tool to tool, and every step in it can be changed", asy
 test("a recipe is saved, run on many files, shared, deleted and brought back", async ({ page }) => {
   const problems = watch(page);
   await page.goto("/tools/line-tools/");
-  await sheet(page).fill("b\na\nb");
+  await sheet(page, "Your lines").fill("b\na\nb");
   await page.getByRole("button", { name: "Save as recipe" }).click();
-  await page.getByRole("dialog").getByRole("textbox", { name: "Name" }).fill("Guest list");
+  // The dialog starts in the field, with the suggested name selected: just type.
+  await expect(page.getByRole("dialog").getByRole("textbox", { name: "Name" })).toBeFocused();
+  await page.keyboard.type("Guest list");
   await shoot(page, "app-save-recipe");
   await page.getByRole("button", { name: "Save the recipe" }).click();
   await page.getByRole("button", { name: "Open recipes" }).click();
@@ -242,7 +245,7 @@ test("a recipe is written from nothing, step by step, with undo", async ({ page 
   await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("New recipe");
   await page.getByRole("button", { name: "Add a step" }).click();
   await page.getByRole("button", { name: "Case", exact: true }).click();
-  await page.getByRole("radio", { name: /^Snake case/ }).check();
+  await page.getByRole("radio", { name: /^snake_case/ }).check();
   await page.getByRole("textbox", { name: "Your text" }).fill("Pie of the week");
   await expect(page.getByRole("textbox", { name: "Result" })).toHaveValue("pie_of_the_week");
   await settle(page);
@@ -263,9 +266,9 @@ test("hidden characters are named and taken out", async ({ page }) => {
   const { name, text } = await saved(page, () => page.getByRole("button", { name: "Download" }).click());
   expect(name).toBe("textkit-plain.txt");
   expect(text).toBe("password for paypal.com");
-  await page.getByRole("button", { name: "Changes", exact: true }).click();
-  await settle(page);
-  await shoot(page, "app-hidden-changes");
+  await shoot(page, "app-hidden-found");
+  await page.getByRole("button", { name: "Plain", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Result" })).toHaveValue("password for paypal.com");
 });
 
 test("two texts are compared, swapped and walked through", async ({ page }) => {
@@ -302,6 +305,7 @@ test("the counter, the readability checker and the generators answer", async ({ 
 
 test("wrong files, broken patterns and empty sheets explain themselves", async ({ page }) => {
   await page.goto("/tools/text-cleaner/");
+  await settle(page);
   const chooser = page.waitForEvent("filechooser");
   await page.keyboard.press("Control+o");
   await (await chooser).setFiles(file("holiday.txt", Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 1, 0, 2, 0, 0, 7, 0, 0])));
@@ -313,6 +317,7 @@ test("wrong files, broken patterns and empty sheets explain themselves", async (
   await shoot(page, "app-empty");
 
   await page.goto("/tools/find-replace/");
+  await page.getByRole("checkbox", { name: "Regular expression" }).check();
   await page.getByRole("textbox", { name: "Find (regular expression)" }).fill("(");
   await expect(page.getByText(/Pattern error/)).toBeVisible();
   await settle(page);
@@ -322,6 +327,7 @@ test("wrong files, broken patterns and empty sheets explain themselves", async (
 test("a pattern that never ends is stopped, and the page stays awake", async ({ page }) => {
   await page.goto("/tools/find-replace/");
   await sheet(page).fill(`${"a".repeat(40)}!`);
+  await page.getByRole("checkbox", { name: "Regular expression" }).check();
   await page.getByRole("textbox", { name: "Find (regular expression)" }).fill("(a+)+$");
   await page.getByRole("checkbox", { name: "Match case" }).check({ timeout: 2000 });
   await expect(page.getByRole("alert").filter({ hasText: "took too long" })).toBeVisible({ timeout: 20_000 });
@@ -347,14 +353,60 @@ test("the index finds a feature and opens its tool ready to use", async ({ page 
   await page.goto("/tools/");
   await page.keyboard.press("/");
   await page.keyboard.type("snake");
-  await expect(page.getByRole("link", { name: /snake_case/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^snake_case/ })).toBeVisible();
   await shoot(page, "app-index-search");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/tools\/case-converter\/\?case=snake$/);
-  await expect(page.getByRole("radio", { name: /^Snake case/ })).toBeChecked();
+  await expect(page.getByRole("radio", { name: /^snake_case/ })).toBeChecked();
   await page.goto("/tools/");
   await page.getByRole("searchbox").fill("zzzz");
   await expect(page.getByText(/^Nothing matches/)).toBeVisible();
+});
+
+test("an own text comes back without the sample in front of it", async ({ page }) => {
+  // Notes in every frame which text can be seen on the sheet.
+  await page.addInitScript(() => {
+    const seen = new Set<string>();
+    Object.assign(window, { seen });
+    const look = () => {
+      const field = document.querySelector("textarea");
+      if (field && getComputedStyle(field).visibility === "visible") seen.add(field.value.slice(0, 12));
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await page.goto("/");
+  await sheet(page).fill("My own words, and nobody else's.");
+  await kept(page);
+  await page.reload();
+  await expect(sheet(page)).toHaveValue(/^My own words/);
+  await settle(page);
+  expect(await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen])).toEqual(["My own words"]);
+});
+
+test("a phone keeps the chain and its buttons in one row", async ({ page }) => {
+  const problems = watch(page);
+  await page.setViewportSize(sizes.phone);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Fix everything" }).click();
+  await page.getByRole("link", { name: "Open in the text cleaner" }).click();
+  await expect(chips(page)).toHaveCount(3);
+  await settle(page);
+  expect(await overflow(page)).toEqual([]);
+  await shoot(page, "app-chain-phone");
+  await page.getByRole("button", { name: "Recipes", exact: true }).click();
+  await settle(page);
+  await shoot(page, "app-recipe-menu-phone");
+  await page.getByRole("button", { name: "Save as recipe" }).click();
+  await expect(page.getByRole("dialog").getByRole("textbox", { name: "Name" })).toBeFocused();
+  await settle(page);
+  await shoot(page, "app-save-recipe-phone");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "Continue with…" }).click();
+  await settle(page);
+  await shoot(page, "app-continue-menu-phone");
+  expect(problems).toEqual([]);
 });
 
 test("saved work can be looked up and cleared for good", async ({ page }) => {

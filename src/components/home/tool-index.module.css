@@ -10,9 +10,7 @@
 }
 .head h2 {
   max-width: 16ch;
-  font-size: clamp(2.1rem, 4.6vw, 4.25rem);
-  letter-spacing: -0.05em;
-  line-height: 0.98;
+  font-size: calc(clamp(2.1rem, 4.6vw, 4.25rem) * var(--big));
 }
 .search {
   position: relative;
@@ -73,7 +71,7 @@
   max-width: 60%;
   font-size: clamp(1.4rem, 2.5vw, 2.15rem);
   font-weight: 800;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.035em;
   line-height: 1.1;
 }
 .name > span {
@@ -108,7 +106,6 @@
   text-align: end;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
 .answer[data-even] {
   font-family: var(--even);

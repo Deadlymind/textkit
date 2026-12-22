@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Menu } from "@/components/ui/menu";
 import { t } from "@/i18n";
 import { save, SendMenu, useCommands } from "@/kit";
+import { useKitText } from "@/kit/i18n";
 import { toolHref, tools, type ToolSlug } from "@/lib/tools";
 import { useLocale } from "@/use-locale";
 import s from "./actions.module.css";
@@ -25,6 +26,7 @@ export function Actions({ slug, output, file, crlf, about, onContinue }: {
 }) {
   useLocale();
   const router = useRouter();
+  const k = useKitText();
   const blob = () => textBlob(output, crlf);
   const download = () => save(blob(), file);
   const empty = output === "";
@@ -63,7 +65,10 @@ export function Actions({ slug, output, file, crlf, about, onContinue }: {
           </>
         )}
       </Menu>
-      <SendMenu like={{ name: file, type: "text/plain" }} make={() => [new File([blob()], file, { type: "text/plain" })]} className={s.send} disabled={empty} />
+      {/* Where there is little room only the icon of this button shows. */}
+      <span className={s.sendBox} title={why ?? k("Send to…")}>
+        <SendMenu like={{ name: file, type: "text/plain" }} make={() => [new File([blob()], file, { type: "text/plain" })]} className={s.send} disabled={empty} />
+      </span>
     </>
   );
 }

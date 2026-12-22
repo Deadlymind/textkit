@@ -70,8 +70,7 @@
   padding: 1.75rem 1.75rem 2rem;
 }
 .recipe h2 {
-  font-size: clamp(1.75rem, 2.6vw, 2.5rem);
-  letter-spacing: -0.05em;
+  font-size: calc(clamp(1.75rem, 2.6vw, 2.5rem) * var(--big));
 }
 .recipe h3 {
   margin-top: 0.4rem;
@@ -129,7 +128,6 @@ button.stepName:hover strong {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
-  margin-inline-start: -0.4rem;
 }
 
 /* The bench on the card: here the sheets are lilac, as the card is white. */

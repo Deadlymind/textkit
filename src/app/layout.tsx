@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Epilogue } from "next/font/google";
+import { DeskWait } from "@/components/desk/desk-wait";
 import { ThemeProvider } from "@/components/shell/theme";
 import { Kit } from "@/kit";
 import { Arrive } from "@/kit/Arrive";
@@ -59,6 +60,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" suppressHydrationWarning className={epilogue.variable}>
       <body>
         <Arrive />
+        <DeskWait />
         <ThemeProvider>
           {children}
           <Kit app="textkit" pages={pages} />

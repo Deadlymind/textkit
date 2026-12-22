@@ -163,7 +163,7 @@ export function Proof() {
   const tooLong = text.length > editableLength;
   const steps = state.steps;
   return (
-    <section className={s.proof} aria-label={t("Your text")} data-dragging={dragging || undefined}>
+    <section className={s.proof} aria-label={t("Your text")} data-dragging={dragging || undefined} data-desk-part="">
       {files}
       <div className={s.side}>
         <p className={s.count}>
@@ -172,13 +172,11 @@ export function Proof() {
           </span>{" "}
           {stats?.words === 1 ? t("word") : t("words")}
         </p>
-        <p className={s.more}>
-          {plural(stats?.characters ?? 0, "{count} character", "{count} characters")}
-          <br />
-          {plural(stats?.sentences ?? 0, "{count} sentence", "{count} sentences")}
-          <br />
-          {t("{time} to read", { time: duration(stats?.readingSeconds ?? 0) })}
-        </p>
+        <ul className={s.more}>
+          <li>{plural(stats?.characters ?? 0, "{count} character", "{count} characters")}</li>
+          <li>{plural(stats?.sentences ?? 0, "{count} sentence", "{count} sentences")}</li>
+          <li>{t("{time} to read", { time: duration(stats?.readingSeconds ?? 0) })}</li>
+        </ul>
         <div className={s.tools}>
           <Button icon={ClipboardPaste} onClick={() => void paste()}>
             {t("Paste a text")}

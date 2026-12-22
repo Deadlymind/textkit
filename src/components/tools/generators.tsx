@@ -6,6 +6,7 @@ import { useDesk } from "@/components/desk/desk";
 import { shownLength } from "@/components/desk/files";
 import { Sheet } from "@/components/desk/sheet";
 import { useJob } from "@/components/desk/use-job";
+import o from "@/components/options/options.module.css";
 import { freshSeed } from "@/components/options/types";
 import { Button } from "@/components/ui/button";
 import { Check, Choice, Group, NumberBox } from "@/components/ui/fields";
@@ -78,7 +79,7 @@ function RandomPanel({ options, onChange }: { options: RandomOptions; onChange: 
           </>
         )}
       </Group>
-      <p className={s.about}>{t("For test data and mock-ups only. This generator is predictable, so do not use it for passwords or keys.")}</p>
+      <p className={o.about}>{t("For test data and mock-ups only. This generator is predictable, so do not use it for passwords or keys.")}</p>
     </>
   );
 }
@@ -127,7 +128,7 @@ function Maker({ kind, lead }: { kind: "lorem" | "random"; lead: ReactNode }) {
         }}
         optionsName={t("What to make")}
         options={
-          <div className={s.panel}>
+          <div className={o.panel}>
             {lead}
             {kind === "lorem" ? <LoremPanel options={lorem} onChange={(change) => desk.setOptions("lorem", change)} /> : <RandomPanel options={random} onChange={(change) => desk.setOptions("random", change)} />}
           </div>
@@ -176,6 +177,6 @@ export function Generators() {
     [edit, setOptions],
   );
   useAddress("mode", kind, "lorem", apply, ready);
-  const lead = <Choice label={t("Generator")} value={kind} options={kinds.map((value) => ({ value, label: t(names[value]) }))} onChange={apply} stacked />;
+  const lead = <Choice label={t("Generator")} value={kind} options={kinds.map((value) => ({ value, label: t(names[value]) }))} onChange={apply} columns={1} />;
   return kind === "slug" ? <Slugs lead={lead} /> : <Maker key={kind} kind={kind} lead={lead} />;
 }

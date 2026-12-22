@@ -70,8 +70,7 @@ export const hiddenWords: Record<HiddenKind, string> = {
 
 const some = (words: string[]): string => {
   if (!words.length) return t("nothing switched on");
-  const [first, second, ...rest] = words;
-  return rest.length ? `${first}, ${second} +${number(rest.length)}` : [first, second].filter(Boolean).join(", ");
+  return words.length > 2 ? t("{first} and {n} more", { first: words[0], n: number(words.length - 1) }) : words.join(", ");
 };
 
 const short = (text: string): string => (text.length > 14 ? `${text.slice(0, 13)}…` : text);

@@ -13,7 +13,13 @@ export function Dialog({ open, onClose, title, children, wide }: { open: boolean
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const element = dialog.current;
-    if (open && !element?.open) element?.showModal();
+    if (open && !element?.open) {
+      element?.showModal();
+      // The browser would start at the button that closes it.
+      const field = element?.querySelector<HTMLInputElement>('input[type="text"]');
+      field?.focus();
+      field?.select();
+    }
     if (!open && element?.open) element.close();
   }, [open]);
   return (

@@ -9,10 +9,8 @@
 }
 .page h1 {
   max-width: 11ch;
-  font-size: clamp(2.75rem, 7.4vw, 7rem);
+  font-size: calc(clamp(2.75rem, 7.4vw, 7rem) * var(--big));
   font-weight: 850;
-  letter-spacing: -0.06em;
-  line-height: 1;
 }
 .page header p {
   max-width: 30rem;
@@ -37,8 +35,7 @@
   gap: 0.7rem;
 }
 .sections h2 {
-  font-size: clamp(1.4rem, 2vw, 1.75rem);
-  letter-spacing: -0.045em;
+  font-size: calc(clamp(1.4rem, 2vw, 1.75rem) * var(--big));
 }
 .sections p {
   max-width: 44rem;

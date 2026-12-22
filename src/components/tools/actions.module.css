@@ -8,7 +8,8 @@
   align-items: center;
   gap: 0.5rem;
   min-height: 2.5rem;
-  padding: 0.35rem 0.7rem;
+  /* The letters of Epilogue sit high in their line. */
+  padding: 0.47rem 0.7rem 0.35rem;
   border: 1.5px solid transparent;
   border-radius: 3px;
   background: none;
@@ -22,24 +23,41 @@
 .send:disabled {
   opacity: 0.55;
 }
-/* One row for as long as possible: first the icons make room. */
-@container out (max-width: 33rem) {
+.send svg {
+  margin-top: -0.12rem;
+}
+.sendBox {
+  display: contents;
+}
+/* One row for as long as possible: first the icons make room, then the words of the last button. */
+@container out (max-width: 36rem) {
+  .copy svg,
+  .download svg,
   .next svg {
     display: none;
   }
 }
-@container out (max-width: 30rem) {
-  .copy svg,
-  .download svg,
+@container out (max-width: 30.5rem) {
+  .send {
+    justify-content: center;
+    gap: 0;
+    width: 2.5rem;
+    padding: 0;
+    font-size: 0;
+  }
   .send svg {
-    display: none;
+    margin: 0;
   }
 }
 @media (max-width: 760px) {
-  .send,
+  .sendBox,
   .copy svg,
   .next svg {
     display: none;
+  }
+  .copy,
+  .next {
+    padding-inline: 0.7rem;
   }
   /* Only the icon fits; the word is still there for those who listen. */
   .download > span {

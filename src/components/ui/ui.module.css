@@ -87,8 +87,17 @@
 }
 .name {
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: -0.012em;
   line-height: 1.3;
+}
+.group .name {
+  font-weight: 550;
+  letter-spacing: 0;
+}
+.group > * + .field,
+.group > * + .choice {
+  margin-top: 0.5rem;
 }
 .hint {
   font-size: 0.875rem;
@@ -102,7 +111,7 @@
   color: var(--alarm);
   overflow-wrap: anywhere;
 }
-.check label {
+.check > label {
   display: flex;
   align-items: start;
   gap: 0.65rem;
@@ -116,7 +125,6 @@
   padding-inline: 0.4rem 0.1rem;
   font-size: 0.875rem;
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
 }
 .check > .hint {
   padding-inline-start: 1.9rem;
@@ -125,11 +133,10 @@
 .check[data-off] {
   color: var(--muted);
 }
-.check[data-off] label {
+.check[data-off] > label {
   cursor: not-allowed;
 }
-.check input,
-.field input[type="checkbox"] {
+.check > label > input {
   appearance: none;
   flex: none;
   display: grid;
@@ -143,7 +150,7 @@
   cursor: inherit;
   transition: background-color var(--quick) var(--ease);
 }
-.check input::after {
+.check > label > input::after {
   content: "";
   width: 0.36rem;
   height: 0.66rem;
@@ -153,14 +160,14 @@
   transform: rotate(45deg) scale(0);
   transition: transform var(--quick) var(--ease);
 }
-.check input:checked {
+.check > label > input:checked {
   background: var(--violet);
   border-color: var(--violet);
 }
-.check input:checked::after {
+.check > label > input:checked::after {
   transform: rotate(45deg);
 }
-.check input:disabled {
+.check > label > input:disabled {
   background: var(--well);
 }
 .nested {
@@ -223,10 +230,13 @@
   outline: 3px solid var(--violet);
   outline-offset: 2px;
 }
-.choice[data-stacked] .segments {
+.choice[data-columns] .segments {
   display: grid;
 }
-.choice[data-stacked] .segment {
+.choice[data-columns="2"] .segments {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.choice[data-columns="1"] .segment {
   justify-items: start;
   text-align: start;
 }
@@ -270,7 +280,6 @@
 }
 .number input {
   max-width: 9rem;
-  font-variant-numeric: tabular-nums;
 }
 
 /* The sheet that opens beside a button */
@@ -393,7 +402,7 @@
     min-height: 2.75rem;
     font-size: 1rem;
   }
-  .check label {
+  .check > label {
     padding-block: 0.6rem;
   }
   .menu :is(a, button) {

@@ -16,8 +16,7 @@
   background: var(--sheet);
 }
 .stored h2 {
-  font-size: clamp(1.5rem, 2.3vw, 2rem);
-  letter-spacing: -0.045em;
+  font-size: calc(clamp(1.5rem, 2.3vw, 2rem) * var(--big));
 }
 .stored dl {
   width: 100%;
@@ -47,7 +46,7 @@
   overflow-wrap: anywhere;
   font-size: clamp(1.4rem, 3.4vw, 2.75rem);
   font-weight: 650;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.035em;
   line-height: 1.15;
 }
 .address del {
@@ -61,12 +60,10 @@
   -webkit-box-decoration-break: clone;
 }
 .lost h1 {
-  max-width: 11ch;
+  max-width: 15ch;
   margin-block: 1.25rem 1.25rem;
-  font-size: clamp(2.75rem, 7.4vw, 7rem);
+  font-size: calc(clamp(2.75rem, 7.4vw, 7rem) * var(--big));
   font-weight: 850;
-  letter-spacing: -0.06em;
-  line-height: 1;
 }
 .lost h2 {
   margin-top: 2.5rem;
@@ -79,7 +76,7 @@
   margin-top: 0.8rem;
   font-size: clamp(1.4rem, 2.6vw, 2.1rem);
   font-weight: 750;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.035em;
 }
 .lost ul a {
   text-decoration: none;

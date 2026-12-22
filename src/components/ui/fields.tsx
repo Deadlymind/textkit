@@ -47,12 +47,12 @@ export interface Option<V extends string> {
   hint?: string;
 }
 
-/** One of a few, all visible. */
-export function Choice<V extends string>({ label, value, options, onChange, hideLabel, stacked }: { label: string; value: V; options: readonly Option<V>[]; onChange: (value: V) => void; hideLabel?: boolean; stacked?: boolean }) {
+/** One of a few, all visible: in a row, in `columns`, or one below the other. */
+export function Choice<V extends string>({ label, value, options, onChange, hideLabel, columns }: { label: string; value: V; options: readonly Option<V>[]; onChange: (value: V) => void; hideLabel?: boolean; columns?: 1 | 2 }) {
   const id = useId();
   const hint = options.find((option) => option.value === value)?.hint;
   return (
-    <fieldset className={s.choice} data-stacked={stacked || undefined}>
+    <fieldset className={s.choice} data-columns={columns}>
       <legend className={hideLabel ? "sr" : s.name}>{label}</legend>
       <div className={s.segments}>
         {options.map((option) => (
@@ -127,7 +127,7 @@ export function NumberBox({ label, value, min, max, onChange, unit }: { label: s
 }
 
 /** A short text of the visitor's own, such as a separator. */
-export function TextBox({ label, value, onChange, placeholder, error, even, autoFocus }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; error?: string; even?: boolean; autoFocus?: boolean }) {
+export function TextBox({ label, value, onChange, placeholder, error, even }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; error?: string; even?: boolean }) {
   const id = useId();
   return (
     <div className={s.field}>
@@ -140,7 +140,6 @@ export function TextBox({ label, value, onChange, placeholder, error, even, auto
         dir="auto"
         value={value}
         placeholder={placeholder}
-        autoFocus={autoFocus}
         autoComplete="off"
         autoCapitalize="off"
         spellCheck={false}

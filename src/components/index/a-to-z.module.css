@@ -17,7 +17,7 @@
   background: none;
   font-size: clamp(1.35rem, 2.6vw, 2.15rem);
   font-weight: 650;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.035em;
   outline: none;
 }
 .search input::placeholder {
@@ -45,8 +45,6 @@
 .letters h2 {
   font-size: 2.6rem;
   font-weight: 850;
-  letter-spacing: -0.06em;
-  line-height: 1;
   color: var(--violet);
 }
 .letters li,
@@ -82,7 +80,7 @@
   display: inline-block;
   font-size: 1.3125rem;
   font-weight: 800;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.035em;
   line-height: 1.15;
 }
 .letters [data-main] small,

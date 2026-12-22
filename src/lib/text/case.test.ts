@@ -40,6 +40,11 @@ describe("title case", () => {
     expect(toTitleCase("using an iPhone at NASA")).toBe("Using an iPhone at NASA");
   });
 
+  it("leaves names out of a program alone, unless the whole line is in capitals", () => {
+    expect(toTitleCase("rename user_first_name to full name")).toBe("Rename user_first_name to Full Name");
+    expect(toTitleCase("RENAME USER_NAME")).toBe("Rename User_Name");
+  });
+
   it("fixes text that is all capitals", () => {
     expect(toTitleCase("THE LORD OF THE RINGS")).toBe("The Lord of the Rings");
   });

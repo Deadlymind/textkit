@@ -1,8 +1,3 @@
-.panel {
-  display: grid;
-  gap: 1.35rem;
-  align-content: start;
-}
 .report {
   display: grid;
   align-content: start;
@@ -33,9 +28,8 @@
 .large dd {
   font-size: clamp(3.5rem, 6.4vw, 6.25rem);
   font-weight: 850;
-  letter-spacing: -0.065em;
-  line-height: 0.98;
-  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  line-height: 1;
 }
 .large > div + div dd {
   font-weight: 500;
@@ -74,7 +68,7 @@
 .times dd {
   font-size: 1.6rem;
   font-weight: 750;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.035em;
   line-height: 1.15;
 }
 .error {
@@ -92,8 +86,7 @@
 }
 .below h2 {
   margin-bottom: 1.1rem;
-  font-size: clamp(1.6rem, 2.6vw, 2.25rem);
-  letter-spacing: -0.045em;
+  font-size: calc(clamp(1.6rem, 2.6vw, 2.25rem) * var(--big));
 }
 .limits ul {
   display: grid;

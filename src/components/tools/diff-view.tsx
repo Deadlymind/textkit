@@ -52,6 +52,12 @@ function Split({ rows }: { rows: readonly Marked[] }) {
   return (
     <table dir="ltr" className={s.split}>
       <caption className="sr">{t("Line by line comparison, original on the left and changed text on the right")}</caption>
+      <colgroup>
+        <col className={s.count} />
+        <col />
+        <col className={s.count} />
+        <col />
+      </colgroup>
       <thead className="sr">
         <tr>
           <th scope="col">{t("Original line")}</th>
@@ -99,6 +105,12 @@ function Inline({ rows }: { rows: readonly Marked[] }) {
   return (
     <table dir="ltr" className={s.inline}>
       <caption className="sr">{t("Line by line comparison with removed and added lines in one column")}</caption>
+      <colgroup>
+        <col className={s.count} />
+        <col className={s.count} />
+        <col className={s.sign} />
+        <col />
+      </colgroup>
       <tbody>
         {rows.map(({ row, hunk }, index) => {
           if (row.t === "skip") return <Skip key={index} count={row.count} span={4} />;

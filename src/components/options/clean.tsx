@@ -54,6 +54,7 @@ export function CleanPanel({ options, onChange, result }: PanelProps<"clean">) {
         <Choice
           label={t("Line breaks")}
           hideLabel
+          columns={1}
           value={options.lineBreaks}
           onChange={(lineBreaks) => onChange({ lineBreaks })}
           options={[

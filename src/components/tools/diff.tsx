@@ -4,6 +4,7 @@ import { ArrowDown, ArrowLeftRight, ArrowUp, ClipboardPaste, Eraser, FolderOpen 
 import { useMemo, useRef, useState } from "react";
 import { pasteText, readTextFile, textFiles } from "@/components/desk/files";
 import { useJob } from "@/components/desk/use-job";
+import o from "@/components/options/options.module.css";
 import { Button } from "@/components/ui/button";
 import { Check, Choice, Group } from "@/components/ui/fields";
 import { locale, plural, t } from "@/i18n";
@@ -179,7 +180,7 @@ export function Diff() {
         }}
         optionsName={t("How to compare")}
         options={
-          <div className={s.panel}>
+          <div className={o.panel}>
             <Choice
               label={t("Compare by")}
               value={mode}

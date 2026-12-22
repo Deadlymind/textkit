@@ -34,7 +34,7 @@ export function Transforms() {
       about={mode}
       views={["plain"]}
       evenResult={mode === "wrap"}
-      lead={<Choice label={t("Do this")} value={mode} options={modes.map((value) => ({ value, label: t(names[value]) }))} onChange={apply} />}
+      lead={<Choice label={t("Do this")} value={mode} options={modes.map((value) => ({ value, label: t(names[value]) }))} onChange={apply} columns={2} />}
     />
   );
 }

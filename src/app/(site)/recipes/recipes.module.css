@@ -8,10 +8,8 @@
   gap: 0.75rem 3rem;
 }
 .page h1 {
-  font-size: clamp(2.75rem, 6.5vw, 6rem);
+  font-size: calc(clamp(2.75rem, 6.5vw, 6rem) * var(--big));
   font-weight: 850;
-  letter-spacing: -0.06em;
-  line-height: 1;
 }
 .page header p {
   color: var(--muted);

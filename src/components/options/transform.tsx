@@ -12,7 +12,7 @@ export function ReversePanel({ options, onChange }: PanelProps<"reverse">) {
     <div className={s.panel}>
       <Choice
         label={t("What to reverse")}
-        stacked
+        columns={1}
         value={options.by}
         onChange={(by) => onChange({ by })}
         options={[

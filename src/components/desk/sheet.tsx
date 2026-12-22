@@ -12,6 +12,8 @@ export type MarkLayer = Layer<MarkKind>;
 /** Longer texts are shown plainly: two layers of them would make typing slow. */
 export const markedLength = 60_000;
 
+/** Of the hidden characters only spaces have a width that can be coloured in. The others are shown by a pin. */
+const isBare = (words: string) => !/[\p{Zs}\u2800\u3164\uffa0\u115f\u1160]/u.test(words);
 /** Marks on things that take no room: they get a bar of their own. */
 const isBreak = (piece: Piece<MarkKind>) => piece.kinds.some((kind) => kind === "blankGaps" || kind === "hardWraps");
 
@@ -34,7 +36,7 @@ function paint(text: string, pieces: readonly Piece<MarkKind>[], lit: MarkKind |
       });
     } else {
       nodes.push(
-        <mark key={index} {...about}>
+        <mark key={index} {...about} data-pin={(piece.kinds.includes("hidden") && isBare(words)) || undefined}>
           {words}
         </mark>,
       );

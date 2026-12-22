@@ -65,9 +65,7 @@
   min-width: 0;
 }
 .top h1 {
-  font-size: clamp(2.25rem, 4.1vw, 3.75rem);
-  letter-spacing: -0.055em;
-  line-height: 0.98;
+  font-size: calc(clamp(2.25rem, 4.1vw, 3.75rem) * var(--big));
 }
 .top p {
   max-width: 27rem;
@@ -99,8 +97,7 @@
   margin-top: clamp(4.5rem, 9vw, 8rem);
 }
 .about h2 {
-  font-size: clamp(1.9rem, 3.6vw, 3.25rem);
-  letter-spacing: -0.05em;
+  font-size: calc(clamp(1.9rem, 3.6vw, 3.25rem) * var(--big));
 }
 .details {
   display: grid;
@@ -134,8 +131,7 @@
 }
 .next h2 {
   max-width: 18ch;
-  font-size: clamp(1.9rem, 3.6vw, 3.25rem);
-  letter-spacing: -0.05em;
+  font-size: calc(clamp(1.9rem, 3.6vw, 3.25rem) * var(--big));
 }
 .next ul {
   margin-top: 1.75rem;
@@ -155,7 +151,7 @@
 .next strong {
   font-size: 1.5rem;
   font-weight: 800;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.035em;
   line-height: 1.1;
 }
 .next li a:hover strong {

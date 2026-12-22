@@ -88,7 +88,7 @@ export function ToolIndex() {
           ))}
         </p>
       ) : null}
-      <ul className={s.list}>
+      <ul className={s.list} data-desk-part="">
         {list.map((tool) => {
           const starred = shelf.favourites.includes(tool.slug);
           return (
