@@ -31,7 +31,7 @@ The front page finds doubled lines and words, double spaces, mixed quotes, hidde
 
 ## Privacy
 
-The app is a folder of static files. There is no server that could receive a text, no account, no analytics and no cookies. The text in progress, the recipes and the favourites are kept in the IndexedDB of the browser so that a reload loses nothing. The privacy page lists what is kept at the moment and clears it with one button.
+The app is a folder of static files. There is no server that could receive a text, no account, no analytics and no cookies. The text in progress, the recipes and the favourites are kept in the IndexedDB of the browser so that a reload loses nothing. With different texts in two tabs the later one comes back and the other one is offered. The privacy page lists what is kept at the moment and clears it with one button.
 
 ## How it is built
 

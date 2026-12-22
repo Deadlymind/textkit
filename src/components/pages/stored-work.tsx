@@ -1,33 +1,62 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
-import { useState } from "react";
-import { useDesk } from "@/components/desk/desk";
+import { useEffect, useState } from "react";
+import { DRAFT, type DeskState, useDesk } from "@/components/desk/desk";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { locale, plural, t } from "@/i18n";
-import { toast } from "@/kit";
+import { readKey, toast } from "@/kit";
+import { asideOf, type Kept } from "@/kit/keep";
 import { clearShelf, useShelf, useShelfReady } from "@/lib/shelf";
 import { countWords } from "@/lib/text/count";
 import { getTool } from "@/lib/tools";
 import { useLocale } from "@/use-locale";
 import s from "./pages.module.css";
 
+/** What lies on a desk, in a few words. Nothing at all while it only shows its samples. */
+function contents({ text, minutes, steps, other }: DeskState): string {
+  if (text === null && !minutes && !steps.length && !other) return "";
+  const words = text === null ? (minutes ? t("the sample from the front page") : t("no text")) : plural(countWords(text.slice(0, 1_000_000)), "{count} word", "{count} words");
+  return [words, steps.length ? plural(steps.length, "{count} step", "{count} steps") : "", other ? t("a second text to compare") : ""].filter(Boolean).join(", ");
+}
+
+/** With different texts in two tabs one of them is set aside. It is read again after every change to what is stored. */
+function useAside(savedAt: number | null): DeskState | null {
+  const [aside, setAside] = useState<DeskState | null>(null);
+  useEffect(() => {
+    let wanted = true;
+    readKey<Kept<{ state: DeskState }>>(asideOf(DRAFT)).then(
+      (found) => {
+        if (wanted) setAside(found?.value.state ?? null);
+      },
+      () => undefined,
+    );
+    return () => {
+      wanted = false;
+    };
+  }, [savedAt]);
+  return aside;
+}
+
 /** What TextKit has kept in this browser, looked up right now, and the button that removes it. */
 export function StoredWork() {
   useLocale();
   const desk = useDesk();
+  const aside = useAside(desk.savedAt);
   const { favourites, recent, recipes } = useShelf();
   const shelfReady = useShelfReady();
   const [asking, setAsking] = useState(false);
-  const { text, minutes, steps, other, options } = desk.state;
   const kept: [what: string, how: string][] = [];
   if (desk.savedAt !== null) {
-    const words = text === null ? (minutes ? t("the sample from the front page") : t("no text")) : plural(countWords(text.slice(0, 1_000_000)), "{count} word", "{count} words");
-    const more = [words, steps.length ? plural(steps.length, "{count} step", "{count} steps") : "", other ? t("a second text to compare") : ""].filter(Boolean).join(", ");
-    if (text !== null || minutes || steps.length || other) kept.push([t("The text on your desk"), more]);
-    if (Object.keys(options).length) kept.push([t("The options you chose"), plural(Object.keys(options).length, "for {count} tool", "for {count} tools")]);
+    const options = Object.keys(desk.state.options).length;
+    const mine = contents(desk.state);
+    if (mine) kept.push([t("The text on your desk"), mine]);
+    if (options) kept.push([t("The options you chose"), plural(options, "for {count} tool", "for {count} tools")]);
   }
+  const lastKept = kept.length ? desk.savedAt : null;
+  const theirs = aside ? contents(aside) : "";
+  if (theirs) kept.push([t("A version from another tab"), theirs]);
   if (recipes.length) kept.push([t("Your recipes"), recipes.map((recipe) => recipe.name).join(", ")]);
   if (favourites.length) kept.push([t("Favourite tools"), favourites.map((slug) => t(getTool(slug).name)).join(", ")]);
   if (recent.length) kept.push([t("Tools used last"), recent.map((slug) => t(getTool(slug).name)).join(", ")]);
@@ -58,7 +87,7 @@ export function StoredWork() {
       ) : (
         <p>{t("Nothing. Once you work on a text, it is listed here.")}</p>
       )}
-      {desk.savedAt !== null ? <p className={s.small}>{t("Last kept on {date}.", { date: new Date(desk.savedAt).toLocaleString(locale(), { dateStyle: "long", timeStyle: "short" }) })}</p> : null}
+      {lastKept !== null ? <p className={s.small}>{t("Last kept on {date}.", { date: new Date(lastKept).toLocaleString(locale(), { dateStyle: "long", timeStyle: "short" }) })}</p> : null}
       <Button kind="main" icon={Trash2} disabled={!ready || !kept.length} title={kept.length ? undefined : t("There is nothing to clear")} onClick={() => setAsking(true)}>
         {t("Clear saved work")}
       </Button>

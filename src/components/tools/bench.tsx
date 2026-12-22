@@ -79,7 +79,7 @@ export function Bench({ sheets = [], result, options, optionsName, actions, belo
   };
   const tabs = sheets.length ? [...sheets, result] : [];
   return (
-    <div ref={table} className={s.bench} data-layout={layout} data-open={open || undefined} data-desk-part="">
+    <div ref={table} className={s.bench} data-layout={layout} data-open={open || undefined} data-desk-part="" data-bench="">
       {tabs.length ? (
         <div className={s.tabs} role="group" aria-label={t("Show")}>
           {tabs.map((pane) => (

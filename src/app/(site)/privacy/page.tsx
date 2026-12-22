@@ -32,6 +32,7 @@ const sections: { title: string; body: string[] }[] = [
     title: "What your browser keeps",
     body: [
       "So that a reload loses nothing, your current work and your preferences stay in this browser's storage: the text on your desk with its steps, the options of the tools, your recipes, your favourites, and the language and theme you chose. None of it is sent over the network, and another browser or another device knows nothing about it.",
+      "If you worked on different texts in two tabs, the version of the other tab is kept as well and offered to you for two weeks.",
       "“Clear saved work” removes the text, the recipes and the favourites at once. Deleting the site data of this page in your browser's settings removes the rest as well. In a private window nothing outlives the window. TextKit does not use cookies.",
     ],
   },

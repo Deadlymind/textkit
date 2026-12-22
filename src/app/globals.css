@@ -163,6 +163,10 @@ table {
 [hidden] {
   display: none !important;
 }
+/* Messages come up above the row of buttons at the lower edge of a tool. */
+html:has([data-bench]) {
+  --k-toast-bottom: calc(4.6rem + env(safe-area-inset-bottom, 0px));
+}
 /* See DeskWait. */
 html[data-desk="waiting"] [data-desk-part] {
   visibility: hidden;

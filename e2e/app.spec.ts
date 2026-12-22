@@ -330,6 +330,69 @@ test("two tabs leave each other's recipes alone", async ({ page, context }) => {
   expect([...problems, ...elsewhere]).toEqual([]);
 });
 
+test("two tabs with different texts lose neither of them", async ({ page, context }) => {
+  const problems = watch(page);
+  const text = sheet(page, "Messy text");
+  await open(page, "/tools/text-cleaner/");
+  const second = await context.newPage();
+  await open(second, "/tools/text-cleaner/");
+  // Changes in the first second after opening count as those of the app itself.
+  await second.waitForTimeout(2000);
+  await text.fill("First tab");
+  await kept(page);
+  await sheet(second, "Messy text").fill("Second tab");
+  await kept(second);
+  // The sample in one tab does not throw away what the other one has written.
+  await second.getByRole("button", { name: "Sample", exact: true }).click();
+  await kept(second);
+  await second.close();
+
+  await page.reload();
+  await expect(text).toHaveValue(/newsletter/);
+  const offer = page.getByRole("button", { name: "Show the other one" });
+  await expect(offer).toBeVisible();
+  // The answer to the offer counts, also when the work has gone on in the meantime.
+  await text.fill("Something new");
+  await settle(page);
+  await shoot(page, "app-other-tab");
+  await offer.click();
+  await expect(text).toHaveValue("First tab");
+  await page.getByRole("button", { name: "Switch back" }).click();
+  await expect(text).toHaveValue("Something new");
+  await kept(page);
+
+  // The list of what is stored knows both, and clearing takes both away.
+  await open(page, "/privacy/");
+  await expect(page.getByText("A version from another tab", { exact: true })).toBeVisible();
+  await settle(page);
+  await shoot(page, "app-privacy-two-tabs");
+  await page.getByRole("button", { name: "Clear saved work" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Clear saved work" }).click();
+  await expect(page.getByText(/^Nothing\. Once you work on a text/)).toBeVisible();
+  await kept(page);
+  await open(page, "/tools/text-cleaner/");
+  await expect(text).toHaveValue(/newsletter/);
+  await settle(page, 500);
+  await expect(offer).toHaveCount(0);
+  expect(problems).toEqual([]);
+});
+
+test("messages leave the row of buttons free", async ({ page }) => {
+  for (const size of ["desktop", "phone"] as const) {
+    await page.setViewportSize(sizes[size]);
+    await open(page, "/tools/text-cleaner/");
+    const button = page.getByRole("button", { name: "Copy", exact: true });
+    await button.click();
+    const message = page.locator(".k-toast");
+    await expect(message).toHaveCount(1);
+    await settle(page);
+    await shoot(page, `app-message-${size}`);
+    const [above, below] = [await message.boundingBox(), await button.boundingBox()];
+    if (!above || !below) throw new Error("The message or the button cannot be seen");
+    expect(above.y + above.height, size).toBeLessThanOrEqual(below.y);
+  }
+});
+
 test("hidden characters are named and taken out", async ({ page }) => {
   await open(page, "/tools/hidden-characters/");
   await expect(page.getByText("eat more pie")).toBeVisible();
@@ -451,6 +514,29 @@ test("a text of more than a million characters is worked on in the background", 
   await page.keyboard.press("Control+v");
   await expect(sheet(page, "Messy text")).toHaveValue("short  now");
   await expect(page.getByRole("textbox", { name: "Clean text" })).toHaveValue("short now");
+});
+
+test.describe("on a later visit", () => {
+  // Everywhere else the tests keep the stored copy of the app out of the way.
+  test.use({ serviceWorkers: "allow" });
+
+  test("long texts and endless patterns stay in the background, also without a connection", async ({ page, context }) => {
+    await page.goto("/tools/text-cleaner/");
+    await page.waitForFunction(() => document.documentElement.dataset.offline === "ready", undefined, { timeout: 40_000 });
+    await context.setOffline(true);
+    await open(page, "/tools/text-cleaner/");
+    expect(await page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+    await sheet(page, "Messy text").fill("two  words\n".repeat(4000));
+    await expect(page.getByRole("textbox", { name: "Clean text" })).toHaveValue(/^two words\ntwo words\n/);
+    // A worker that cannot start is given up for good, and the page has to do the work itself.
+    await expect.poll(() => page.workers().length).toBe(1);
+
+    await open(page, "/tools/find-replace/");
+    await sheet(page).fill(`${"a".repeat(40)}!`);
+    await page.getByRole("checkbox", { name: "Regular expression" }).check();
+    await page.getByRole("textbox", { name: "Find (regular expression)" }).fill("(a+)+$");
+    await expect(page.getByRole("alert").filter({ hasText: "took too long" })).toBeVisible({ timeout: 20_000 });
+  });
 });
 
 test("the cleaner marks what every fix touches", async ({ page }) => {

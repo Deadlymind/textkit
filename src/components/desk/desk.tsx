@@ -58,7 +58,8 @@ export interface DeskState {
 }
 
 const blank: DeskState = { text: null, name: null, steps: [], other: null, options: {} };
-const DRAFT = "desk";
+/** The name under which the desk is kept in this browser. */
+export const DRAFT = "desk";
 
 export interface Desk {
   state: DeskState;
@@ -124,19 +125,22 @@ export function DeskProvider({ children }: { children: ReactNode }) {
   const [opened, setOpened] = useState<string | null>(null);
   // Set by the first thing somebody does: a draft that is read later must not wipe it out.
   const touched = useRef(false);
+  // Once that draft has been read, another one only comes because somebody asked for the version of another tab.
+  const opening = useRef(true);
 
-  const draft = useMemo(() => (untouched(state) ? null : { state, opened }), [state, opened]);
+  // A desk that nobody has used leaves nothing behind. One that was emptied is kept like any other: another tab
+  // may have put its text there in the meantime, which is then set aside and not thrown away.
+  const empty = untouched(state);
+  const draft = useMemo(() => (empty && !canUndo && !canRedo ? null : { state, opened }), [empty, canUndo, canRedo, state, opened]);
   const { savedAt, ready, forget } = useDraft(DRAFT, draft, (saved) => {
-    if (touched.current) return;
+    if (touched.current && opening.current) return;
     reset({ ...blank, ...saved.state, steps: soundSteps(saved.state.steps) });
     setOpened(saved.opened);
   });
   useEffect(retypeEarly, []);
-  // Undone back to an empty desk: nothing should come back on the next visit either.
-  const empty = draft === null;
   useEffect(() => {
-    if (ready && empty && savedAt !== null) void forget();
-  }, [ready, empty, savedAt, forget]);
+    if (ready) opening.current = false;
+  }, [ready]);
   useEffect(() => {
     if (!ready) return;
     delete document.documentElement.dataset.desk;
@@ -213,7 +217,8 @@ export function DeskProvider({ children }: { children: ReactNode }) {
       toggle: (id: string) => change((now) => ({ ...now, steps: now.steps.map((step) => (step.id === id ? { ...step, off: !step.off } : step)) })),
       setSteps: (steps: readonly Step[], from: string) => change((now) => ({ ...now, text: now.text ?? from, steps })),
       startOver: () => {
-        change((now) => ({ ...blank, options: now.options }));
+        // Where the samples are on show already there is nothing to do, and nothing to undo.
+        change((now) => (untouched({ ...now, options: {} }) ? now : { ...blank, options: now.options }));
         setOpened(null);
       },
     }),
