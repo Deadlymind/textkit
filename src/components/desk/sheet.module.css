@@ -145,6 +145,10 @@
   background: linear-gradient(var(--mark), var(--mark)) no-repeat 0 0 / 100% 100%;
   border-radius: 0.14em 0.3em 0.18em 0.32em;
 }
+/* A blank line has no direction of its own. Its bar stands where the text begins. */
+.layer i[data-kinds~="blankGaps"] {
+  inset-inline-start: var(--sheet-side, 1.6rem);
+}
 .layer i[data-kinds~="hardWraps"] {
   width: 0.7rem;
   margin-inline-start: 0.2rem;

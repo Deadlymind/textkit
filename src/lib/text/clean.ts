@@ -1,6 +1,6 @@
 import { removeInvisible } from "./hidden";
 import { guessLanguage } from "./language";
-import { findAll } from "./marks";
+import { locate } from "./marks";
 import { curlQuotes, normalizeQuotes } from "./quotes";
 import type { Span } from "./sentences";
 
@@ -94,12 +94,12 @@ const COMMENT = /<!--[\s\S]*?-->/g;
 const UNREAD = /<(script|style|noscript|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
 
 /** Where the HTML tags are. */
-export const findTags = (text: string, limit = Infinity): Span[] => findAll(text, TAG, limit);
+export const findTags = (text: string, limit = Infinity): Span[] => locate(text, TAG, limit);
 
 /** Everything that `stripHtml` takes out or decodes: tags, comments, scripts and entities. */
 export function findMarkup(text: string, limit = Infinity): Span[] {
-  const entities = findAll(text, ENTITY, limit).filter(({ from, to }) => decodeEntities(text.slice(from, to)) !== text.slice(from, to));
-  return [...findAll(text, COMMENT, limit), ...findAll(text, UNREAD, limit), ...findTags(text, limit), ...entities].sort((a, b) => a.from - b.from).slice(0, limit);
+  const entities = locate(text, ENTITY, limit).filter(({ from, to }) => decodeEntities(text.slice(from, to)) !== text.slice(from, to));
+  return [...locate(text, COMMENT, limit), ...locate(text, UNREAD, limit), ...findTags(text, limit), ...entities].sort((a, b) => a.from - b.from).slice(0, limit);
 }
 
 /** Remove markup and keep the readable text. Paragraphs, list items and <br> become line breaks. */
@@ -218,7 +218,7 @@ export function findDoubledWords(text: string, language: string | null = guessLa
 export function findPunctuationSpaces(text: string, language: string | null = guessLanguage(text), limit = Infinity): Span[] {
   // Not before a colon after a number: 5 : 3 is a ratio.
   const pattern = language === "fr" ? /(?<=[^\s])[ \t]+(?=[,.](?:\s|$))/gm : /(?<=[^\s])[ \t]+(?=[,.;!?](?:\s|$))|(?<=[^\s\d])[ \t]+(?=:(?:\s|$))/gm;
-  return findAll(text, pattern, limit);
+  return locate(text, pattern, limit);
 }
 
 /** Take the given stretches out of a text. */

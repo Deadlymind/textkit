@@ -3,7 +3,7 @@ import type { FindingKind } from "./findings";
 import { findInvisible } from "./hidden";
 import { guessLanguage } from "./language";
 import { findCopies, linesOf, trimLine, type Line, type LineOptions } from "./lines";
-import { findAll, type Layer } from "./marks";
+import { locate, type Layer } from "./marks";
 import { curlyQuotes, straightQuotes } from "./quotes";
 import { unescapeText } from "./segment";
 import type { Span } from "./sentences";
@@ -14,7 +14,7 @@ export type Touched = Layer<FindingKind | "place">;
 
 /** Letters that lose their accent. */
 function accents(text: string): Span[] {
-  return findAll(text, /\P{ASCII}[\u0300-\u036f]*|[A-Za-z][\u0300-\u036f]+/gu).filter(({ from, to }) => {
+  return locate(text, /\P{ASCII}[\u0300-\u036f]*|[A-Za-z][\u0300-\u036f]+/gu).filter(({ from, to }) => {
     const letter = text.slice(from, to);
     return removeAccents(letter) !== letter;
   });
@@ -39,17 +39,17 @@ function byCleaning(text: string, options: CleanOptions, language: string | unde
   if (options.stripHtml) add("html", findMarkup(text, limit));
   if (options.removeInvisible) add("hidden", findInvisible(text));
   if (options.quotes !== "keep") add("mixedQuotes", options.quotes === "straight" ? curlyQuotes(text, limit) : straightQuotes(text, own));
-  if (options.normalizeDashes) add("place", findAll(text, DASHES, limit));
+  if (options.normalizeDashes) add("place", locate(text, DASHES, limit));
   if (options.removeAccents) add("place", accents(text));
-  if (options.stripEmoji) add("place", findAll(text, EMOJI, limit));
-  if (options.lineBreaks !== "keep") add("hardWraps", options.lineBreaks === "unwrap" ? wraps(text, options.stripHtml) : findAll(text, /\n/g, limit));
+  if (options.stripEmoji) add("place", locate(text, EMOJI, limit));
+  if (options.lineBreaks !== "keep") add("hardWraps", options.lineBreaks === "unwrap" ? wraps(text, options.stripHtml) : locate(text, /\n/g, limit));
   if (options.doubledWords) add("doubledWords", findDoubledWords(text, own, limit));
   if (options.punctuationSpaces) add("punctuationSpaces", findPunctuationSpaces(text, own, limit));
-  if (options.collapseSpaces) add("doubleSpaces", findAll(text, /(?<=[^ \t\n])(?:[ \t]{2,}|\t)/g, limit));
+  if (options.collapseSpaces) add("doubleSpaces", locate(text, /(?<=[^ \t\n])(?:[ \t]{2,}|\t)/g, limit));
   const gaps = options.collapseBlankLines && options.lineBreaks !== "remove";
-  if (gaps) add("blankGaps", findAll(text, /(?<=\n[ \t]*\n)(?:[ \t]*\n)+/g, limit));
+  if (gaps) add("blankGaps", locate(text, /(?<=\n[ \t]*\n)(?:[ \t]*\n)+/g, limit));
   // A blank line that goes is marked as a whole, not for the spaces on it.
-  if (options.trimLines) add("lineEnds", findAll(text, gaps ? /^[ \t]+(?=[^ \t\n])|(?<=[^ \t\n])[ \t]+$/gm : /^[ \t]+|(?<=[^ \t\n])[ \t]+$/gm, limit));
+  if (options.trimLines) add("lineEnds", locate(text, gaps ? /^[ \t]+(?=[^ \t\n])|(?<=[^ \t\n])[ \t]+$/gm : /^[ \t]+|(?<=[^ \t\n])[ \t]+$/gm, limit));
   return layers;
 }
 

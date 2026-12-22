@@ -51,7 +51,7 @@ const place = (hunk: number | null) => (hunk === null ? {} : { "data-hunk": hunk
 function Split({ rows }: { rows: readonly Marked[] }) {
   return (
     <table dir="ltr" className={s.split}>
-      <caption className="sr">{t("Line by line comparison, original on the left and changed text on the right")}</caption>
+      <caption className="sr">{t("Line by line comparison, the original beside the changed text")}</caption>
       <colgroup>
         <col className={s.count} />
         <col />

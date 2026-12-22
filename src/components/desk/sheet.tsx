@@ -81,7 +81,7 @@ export function Sheet({ label, text, onType, onReplace, layers = nothing, lit = 
     <div className={`${s.paper} ${className}`} data-even={even || undefined}>
       <div className={s.scroll} data-sheet="">
         {marked ? (
-          <div aria-hidden="true" translate="no" className={`${s.words} ${s.layer}`} data-entrance={entrance || undefined}>
+          <div aria-hidden="true" translate="no" dir="auto" className={`${s.words} ${s.layer}`} data-entrance={entrance || undefined}>
             {paint(text, pieces, lit, leaving)}
           </div>
         ) : null}

@@ -5,7 +5,7 @@ import { findPlaces } from "./extract";
 import { defaultHiddenOptions, findHidden, type HiddenOptions } from "./hidden";
 import { guessLanguage } from "./language";
 import { defaultLineOptions, findCopies, linesOf, type Line, type LineOptions } from "./lines";
-import { findAll } from "./marks";
+import { locate } from "./marks";
 import { curlyQuotes } from "./quotes";
 import type { Span } from "./sentences";
 import type { Step, StepOf, StepTool } from "./steps";
@@ -134,11 +134,11 @@ export function readText(text: string, limit = 2000): Finding[] {
     hardWraps: code ? none : hardWraps(lines),
     punctuationSpaces: code ? none : findPunctuationSpaces(text, language),
     doubledWords: code ? none : findDoubledWords(text, language),
-    doubleSpaces: code ? none : findAll(text, /(?<=[^ \t\r\n]) {2,}(?=[^ \t\r\n])/g),
-    lineEnds: code ? none : findAll(text, /(?<=[^ \t\r\n])[ \t]+(?=\r?$)/gm),
+    doubleSpaces: code ? none : locate(text, /(?<=[^ \t\r\n]) {2,}(?=[^ \t\r\n])/g),
+    lineEnds: code ? none : locate(text, /(?<=[^ \t\r\n])[ \t]+(?=\r?$)/gm),
     mixedQuotes: code ? none : mixedQuotes(text),
     doubledLines: code ? none : doubledLines(lines),
-    blankGaps: findAll(text, /(?<=\n[ \t\r]*\n)(?:[ \t\r]*\n)+(?=[ \t]*\S)/g),
+    blankGaps: locate(text, /(?<=\n[ \t\r]*\n)(?:[ \t\r]*\n)+(?=[ \t]*\S)/g),
     addresses: findPlaces(text, "emails"),
   };
   // One address is just an address; two or more are a list somebody may want to have.

@@ -1,5 +1,5 @@
 /** Quotation marks: every curly kind to straight ones, or straight ones to those of the language. */
-import { findAll } from "./marks";
+import { locate } from "./marks";
 import type { Span } from "./sentences";
 
 /** [opening, closing, opening inside, closing inside] */
@@ -32,7 +32,7 @@ export function normalizeQuotes(text: string): { text: string; count: number } {
 }
 
 /** Where the marks are that `normalizeQuotes` would change. */
-export const curlyQuotes = (text: string, limit = Infinity): Span[] => findAll(text, CURLY, limit);
+export const curlyQuotes = (text: string, limit = Infinity): Span[] => locate(text, CURLY, limit);
 
 const LETTER = /[\p{L}\p{N}]/u;
 const BEFORE_OPENING = /[\s([{—–\-/“„«‘‚]/u;

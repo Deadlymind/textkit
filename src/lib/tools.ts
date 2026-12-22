@@ -174,7 +174,7 @@ export const tools: ToolInfo[] = [
     description:
       "Compare two texts and see what changed, by line, word or character. View the differences side by side or inline, and ignore case or whitespace. Nothing is uploaded.",
     summary: "Compare two texts by line, word or character, side by side or inline.",
-    intro: "Put the original on the left and the changed version on the right. What was added is highlighted, what was taken out is struck through.",
+    intro: "Paste the original and the changed version. What was added is highlighted, what was taken out is struck through.",
     features: ["Line diff", "Word diff", "Character diff", "Side by side", "Inline view", "Ignore case", "Ignore whitespace", "Hide unchanged text"],
     keywords: ["compare", "difference", "changes", "versions", "merge", "check", "contract", "code review"],
     details: [
@@ -276,7 +276,7 @@ export const tools: ToolInfo[] = [
     heading: "Text transforms",
     title: "Reverse Text, Repeat Text, Truncate and Word Wrap",
     description:
-      "Reverse text by character, word or line, repeat a text any number of times, truncate with an ellipsis at a word boundary, and wrap text at a column width.",
+      "Reverse text by character, word or line, repeat a text up to 100,000 times, truncate with an ellipsis at a word boundary, and wrap text at a column width.",
     summary: "Reverse, repeat, truncate with an ellipsis, and wrap at a column.",
     intro: "Four small jobs that come up all the time. Emoji and accented letters stay in one piece.",
     features: ["Reverse text", "Reverse words", "Repeat text", "Truncate with ellipsis", "Word wrap at a column"],

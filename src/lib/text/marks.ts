@@ -1,7 +1,7 @@
 import type { Span } from "./sentences";
 
 /** Where a pattern finds something, at most `limit` times. */
-export function findAll(text: string, pattern: RegExp, limit = Infinity): Span[] {
+export function locate(text: string, pattern: RegExp, limit = Infinity): Span[] {
   const places: Span[] = [];
   for (const match of text.matchAll(pattern)) {
     if (places.length >= limit) break;
