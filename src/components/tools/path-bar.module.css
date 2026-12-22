@@ -76,6 +76,9 @@
   .trying {
     padding-inline: 0.65rem;
   }
+  .bar .trying small {
+    -webkit-line-clamp: 3;
+  }
   .bar .live > button {
     max-width: 55vw;
     padding-inline: 0.5rem;

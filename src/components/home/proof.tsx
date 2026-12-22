@@ -153,7 +153,8 @@ export function Proof() {
 
   useCommands([
     // While the marks are still being wiped out, undo means: leave them.
-    { id: "stop", title: "", keys: "mod+z", run: () => stop(), when: leaving !== null, onlyKeys: true },
+    // Only there while it is needed: in the list of shortcuts these keys belong to "Undo".
+    ...(leaving === null ? [] : [{ id: "stop", title: "", keys: "mod+z", run: () => stop(), onlyKeys: true }]),
     { id: "open", title: t("Open a text file"), group: t("Text"), keys: "mod+o", run: () => pickByKey(pick) },
     { id: "save", title: t("Download the text"), group: t("Text"), keys: "mod+s", run: download, when: text !== "" },
     { id: "fix", title: t("Fix everything"), group: t("Edit"), keys: "mod+enter", run: () => void settleAll(), when: wrong.length > 0 },

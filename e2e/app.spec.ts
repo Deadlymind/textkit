@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { type Download, expect, type Locator, type Page, test } from "@playwright/test";
-import { nameOf, overflow, report, routes, settle, shoot, type Size, sizes, watch } from "./site";
+import { nameOf, overflow, routes, settle, shoot, type Size, sizes, watch } from "./site";
 
 const toolSlugs = ["text-cleaner", "word-counter", "case-converter", "line-tools", "find-replace", "text-diff", "text-extractor", "hidden-characters", "readability", "text-transform", "text-generator"];
 
@@ -205,6 +205,7 @@ test("the whole front page works from the keyboard", async ({ page }) => {
   // Nobody has to know that key by heart.
   await page.keyboard.press("Shift+?");
   const keys = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(keys).toContainText("Undo");
   await expect(keys).toContainText("Take out the step you are on");
   await expect(keys).toContainText("Move the step you are on");
   await settle(page, 400);
@@ -525,47 +526,47 @@ const crowded = (page: Page) =>
     return list;
   });
 
-/** What is wrong with a page whose words have become longer. */
-async function faults(page: Page, name: string, whole = false): Promise<string[]> {
+/** What is wrong with a page whose words have become longer. The picture is taken when something is, or `always`. */
+async function faults(page: Page, name: string, always = false): Promise<string[]> {
   // A drawer needs a moment to get out of the way when the page changes its layout.
   await page.waitForTimeout(450);
   await stretch(page);
   await page.waitForTimeout(150);
   const found = [...(await overflow(page)), ...(await crowded(page))].map((one) => `${name}: ${one}`);
-  await shoot(page, `app-long-${name}`, whole);
+  if (always || found.length) await shoot(page, `app-long-${name}`);
   return found;
 }
 
-test("menus, drawers and editors have room for the words of a longer language", async ({ page }) => {
-  test.setTimeout(240_000);
-  const press = (name: string | RegExp) => page.getByRole("button", { name, exact: true }).first().click();
-  const chained = async () => {
-    await press("Fix everything");
-    await page.getByRole("link", { name: "Open in the text cleaner" }).click();
-    await expect(chips(page)).toHaveCount(3);
-  };
-  const states: [name: string, address: string, sizes: Size[], reach: () => Promise<unknown>][] = [
-    ["fixed", "/", ["phone", "desktop"], () => press("Fix everything")],
-    ["chain", "/", ["phone", "tablet", "desktop"], chained],
-    ["options", "/tools/line-tools/", ["phone"], () => press("Options")],
-    ["continue", "/tools/text-cleaner/", ["phone", "desktop"], () => press("Continue with…")],
-    ["recipes", "/tools/text-cleaner/", ["phone", "desktop"], () => press("Recipes")],
-    ["save", "/tools/text-cleaner/", ["desktop"], () => press("Save as recipe")],
-    ["files", "/recipes/", ["phone", "desktop"], () => press("On many files")],
-    ["editor", "/recipes/", ["phone", "tablet", "desktop"], () => press("Make a copy to change")],
-  ];
-  const found: string[] = [];
-  for (const [name, address, where, reach] of states) {
-    for (const size of where) {
+const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).first().click();
+const states: [name: string, address: string, sizes: Size[], reach: (page: Page) => Promise<unknown>][] = [
+  ["fixed", "/", ["phone", "desktop"], (page) => press(page, "Fix everything")],
+  [
+    "chain",
+    "/",
+    ["phone", "tablet", "desktop"],
+    async (page) => {
+      await press(page, "Fix everything");
+      await page.getByRole("link", { name: "Open in the text cleaner" }).click();
+      await expect(chips(page)).toHaveCount(3);
+    },
+  ],
+  ["options", "/tools/line-tools/", ["phone"], (page) => press(page, "Options")],
+  ["continue", "/tools/text-cleaner/", ["phone", "desktop"], (page) => press(page, "Continue with…")],
+  ["menu", "/tools/text-cleaner/", ["phone", "desktop"], (page) => press(page, "Recipes")],
+  ["save", "/tools/text-cleaner/", ["desktop"], (page) => press(page, "Save as recipe")],
+  ["files", "/recipes/", ["phone", "desktop"], (page) => press(page, "On many files")],
+  ["editor", "/recipes/", ["phone", "tablet", "desktop"], (page) => press(page, "Make a copy to change")],
+];
+for (const [name, address, where, reach] of states) {
+  for (const size of where) {
+    test(`longer words fit into "${name}" on a ${size}`, async ({ page }) => {
       await page.setViewportSize(sizes[size]);
       await open(page, address);
-      await reach();
-      found.push(...(await faults(page, `${name}-${size}`)));
-    }
+      await reach(page);
+      expect(await faults(page, `${name}-${size}`, true)).toEqual([]);
+    });
   }
-  report("app-long-states", found);
-  expect(found).toEqual([]);
-});
+}
 
 for (const half of [0, 1]) {
   test(`words of a longer language still fit everywhere, half ${half + 1}`, async ({ page }) => {
@@ -580,7 +581,6 @@ for (const half of [0, 1]) {
         found.push(...(await faults(page, `${nameOf(route)}-${name}`)));
       }
     }
-    report(`app-long-words-${half + 1}`, found);
     expect(found).toEqual([]);
   });
 }

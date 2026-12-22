@@ -73,6 +73,10 @@
   padding-top: 0.12em;
   font-size: 1.3rem;
 }
+/* Beside it is at most the cross that closes the drawer. */
+.optionsHead h2 {
+  max-width: calc(100% - 3.5rem);
+}
 .head[data-tall],
 .optionsHead[data-tall] {
   align-content: start;
