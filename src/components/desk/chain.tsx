@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { Menu } from "@/components/ui/menu";
 import { rtl, t } from "@/i18n";
+import { useCommands } from "@/kit";
 import { describeStep } from "@/lib/describe";
 import type { Stage, Step } from "@/lib/text/steps";
 import { homeOfStep, toolHref } from "@/lib/tools";
@@ -87,6 +88,11 @@ export function Chain({ stages, vertical, open, children }: { stages: readonly S
   const desk = useDesk();
   const list = useRef<HTMLOListElement>(null);
   const { steps } = desk.state;
+  // Only listed: the keys belong to the step that has the focus, see `press`.
+  useCommands([
+    { id: "step-out", title: t("Take out the step you are on"), group: t("Steps"), keys: "delete", when: steps.length > 0 },
+    { id: "step-move", title: t("Move the step you are on"), group: t("Steps"), keys: ["alt+left", "alt+right"], when: steps.length > 1 },
+  ]);
 
   // On a phone the steps stand in one row that scrolls: the one at work should be in sight.
   useEffect(() => {

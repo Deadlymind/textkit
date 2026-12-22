@@ -202,6 +202,15 @@ test("the whole front page works from the keyboard", async ({ page }) => {
   // The steps that were taken can be taken out with Delete.
   // The first one took care of the hidden character and of the look-alike letter, so both notes are back.
   await chips(page).first().focus();
+  // Nobody has to know that key by heart.
+  await page.keyboard.press("Shift+?");
+  const keys = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await expect(keys).toContainText("Take out the step you are on");
+  await expect(keys).toContainText("Move the step you are on");
+  await settle(page, 400);
+  await shoot(page, "app-shortcuts");
+  await page.keyboard.press("Escape");
+  await expect(chips(page).first()).toBeFocused();
   await page.keyboard.press("Delete");
   await expect(notes).toHaveCount(3);
 });
@@ -575,12 +584,13 @@ test("a text of more than a million characters is worked on in the background", 
 
 test("a long text full of marks stays quick to work in", async ({ page }) => {
   const long = "Dear Mira,  the the oven is “broken” again .\n".repeat(900);
-  for (const [address, name] of [["/", "Your text"], ["/tools/text-cleaner/", "Messy text"]] as const) {
+  // The front page marks everything it knows, the cleaner only what its options are about to change.
+  for (const [address, name, marks] of [["/", "Your text", 2000], ["/tools/text-cleaner/", "Messy text", 800]] as const) {
     await open(page, address);
     const field = sheet(page, name);
     const pasted = await timed(page, `${address} pasted`, () => paste(field, long));
     await expect(field).toHaveValue(long);
-    await expect.poll(() => page.locator("[data-kinds]").count()).toBeGreaterThan(2000);
+    await expect.poll(() => page.locator("[data-kinds]").count()).toBeGreaterThan(marks);
     await settle(page);
     const typed = await timed(page, `${address} six letters typed`, () => page.keyboard.type("Thanks"));
     await expect(field).toHaveValue(`${long}Thanks`);
