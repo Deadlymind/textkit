@@ -30,6 +30,11 @@ const sheet = (page: Page, name = "Your text") => page.getByRole("textbox", { na
 const chain = (page: Page) => page.getByRole("list", { name: "Steps" });
 /** The steps that are part of the chain, without the one that is being tried out. */
 const chips = (page: Page) => chain(page).getByRole("button", { name: /^Step \d/ });
+/** Opens a page and waits until it listens. */
+async function open(page: Page, address: string): Promise<void> {
+  await page.goto(address);
+  await page.waitForFunction(() => !("typedEarly" in window));
+}
 /** Long enough for the draft to be written. */
 const kept = (page: Page) => page.waitForTimeout(1100);
 
@@ -39,7 +44,7 @@ for (const size of ["desktop", "phone"] as const) {
 
     test("the sheet says what the text needs, fixes it, and takes everything back", async ({ page }) => {
       const problems = watch(page);
-      await page.goto("/");
+      await open(page, "/");
       const notes = page.locator("[data-note]");
       const text = sheet(page);
       await expect(notes).toHaveCount(7);
@@ -80,7 +85,7 @@ for (const size of ["desktop", "phone"] as const) {
 
     test("an edited sample is changed, exported and still there after a reload", async ({ page }) => {
       const problems = watch(page);
-      await page.goto("/tools/line-tools/");
+      await open(page, "/tools/line-tools/");
       const text = sheet(page, "Your lines");
       await text.fill("pear\napple\npear\n\nfig");
       if (size === "phone") await page.getByRole("button", { name: "Result", exact: true }).click();
@@ -122,25 +127,31 @@ for (const size of ["desktop", "phone"] as const) {
   });
 }
 
-test("what is typed before the page is awake is not lost", async ({ page }) => {
-  let wake = () => {};
-  const awake = new Promise<void>((resolve) => {
-    wake = resolve;
+for (const early of ["typed", "marked"]) {
+  test(`what is ${early} before the page is awake counts`, async ({ page }) => {
+    let wake = () => {};
+    const awake = new Promise<void>((resolve) => {
+      wake = resolve;
+    });
+    await page.route(/\.js(\?|$)/, async (route) => {
+      await awake;
+      await route.continue();
+    });
+    await page.goto("/tools/line-tools/", { waitUntil: "commit" });
+    const text = sheet(page, "Your lines");
+    if (early === "typed") await text.fill("pear\napple");
+    else await text.selectText();
+    wake();
+    await page.waitForFunction(() => !("typedEarly" in window));
+    // Marked before, pasted after: it takes the place of the sample.
+    if (early === "marked") await page.keyboard.insertText("pear\napple");
+    await expect(page.getByRole("textbox", { name: "Result" })).toHaveValue("apple\npear");
+    await expect(text).toHaveValue("pear\napple");
   });
-  await page.route(/\.js(\?|$)/, async (route) => {
-    await awake;
-    await route.continue();
-  });
-  await page.goto("/tools/line-tools/", { waitUntil: "commit" });
-  const text = sheet(page, "Your lines");
-  await text.fill("pear\napple");
-  wake();
-  await expect(page.getByRole("textbox", { name: "Result" })).toHaveValue("apple\npear");
-  await expect(text).toHaveValue("pear\napple");
-});
+}
 
 test("the result stays in sight while the last options are changed", async ({ page }) => {
-  await page.goto("/tools/line-tools/");
+  await open(page, "/tools/line-tools/");
   await sheet(page, "Your lines").fill("pear\napple\npear\n\nfig");
   const result = page.getByRole("textbox", { name: "Result" });
   await expect(result).toHaveValue("apple\nfig\npear");
@@ -153,7 +164,7 @@ test("the result stays in sight while the last options are changed", async ({ pa
 });
 
 test("the whole front page works from the keyboard", async ({ page }) => {
-  await page.goto("/");
+  await open(page, "/");
   const notes = page.locator("[data-note]");
   await expect(notes).toHaveCount(7);
   // Tab to the first note: its title shows the place in the text, its button settles it.
@@ -181,7 +192,7 @@ test("the whole front page works from the keyboard", async ({ page }) => {
 
 test("a chain grows from tool to tool, and every step in it can be changed", async ({ page }) => {
   const problems = watch(page);
-  await page.goto("/");
+  await open(page, "/");
   await page.getByRole("button", { name: "Fix everything" }).click();
   await page.getByRole("link", { name: "Open in the text cleaner" }).click();
   await expect(page).toHaveURL(/\/tools\/text-cleaner\/$/);
@@ -225,7 +236,7 @@ test("a chain grows from tool to tool, and every step in it can be changed", asy
 
 test("a recipe is saved, run on many files, shared, deleted and brought back", async ({ page }) => {
   const problems = watch(page);
-  await page.goto("/tools/line-tools/");
+  await open(page, "/tools/line-tools/");
   await sheet(page, "Your lines").fill("b\na\nb");
   await page.getByRole("button", { name: "Save as recipe" }).click();
   // The dialog starts in the field, with the suggested name selected: just type.
@@ -276,7 +287,7 @@ test("a recipe is saved, run on many files, shared, deleted and brought back", a
 });
 
 test("a recipe is written from nothing, step by step, with undo", async ({ page }) => {
-  await page.goto("/recipes/");
+  await open(page, "/recipes/");
   await page.getByRole("button", { name: "New recipe" }).click();
   await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("New recipe");
   await page.getByRole("button", { name: "Add a step" }).click();
@@ -295,11 +306,11 @@ test("a recipe is written from nothing, step by step, with undo", async ({ page 
 test("two tabs leave each other's recipes alone", async ({ page, context }) => {
   const problems = watch(page);
   // An address can name one of the ready recipes, or be broken.
-  await page.goto("/recipes/#ready-code");
+  await open(page, "/recipes/#ready-code");
   await expect(page.getByRole("heading", { level: 2, name: "Safe for code" })).toBeVisible();
   const second = await context.newPage();
   const elsewhere = watch(second);
-  await second.goto("/recipes/#%");
+  await open(second, "/recipes/#%");
   await expect(second.getByRole("heading", { level: 2, name: "Pasted from a PDF" })).toBeVisible();
 
   // What one tab saves appears in the other one.
@@ -310,7 +321,7 @@ test("two tabs leave each other's recipes alone", async ({ page, context }) => {
   await expect(page.getByRole("button", { name: "New recipe", exact: true })).toHaveCount(2);
   // The recipe that is open stays open, and a tool opened over there takes nothing away.
   await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Safe for code 2");
-  await second.goto("/tools/text-cleaner/");
+  await open(second, "/tools/text-cleaner/");
   await second.getByRole("button", { name: /^Favourite/ }).click();
   await kept(second);
   await page.reload();
@@ -320,7 +331,7 @@ test("two tabs leave each other's recipes alone", async ({ page, context }) => {
 });
 
 test("hidden characters are named and taken out", async ({ page }) => {
-  await page.goto("/tools/hidden-characters/");
+  await open(page, "/tools/hidden-characters/");
   await expect(page.getByText("eat more pie")).toBeVisible();
   await sheet(page).fill("pass\u200bword\u00a0for p\u0430ypal\u00ad.com\u202e");
   const table = page.getByRole("table");
@@ -335,7 +346,7 @@ test("hidden characters are named and taken out", async ({ page }) => {
 });
 
 test("two texts are compared, swapped and walked through", async ({ page }) => {
-  await page.goto("/tools/text-diff/");
+  await open(page, "/tools/text-diff/");
   await sheet(page, "Original").fill("one\ntwo\nthree\nfour");
   await sheet(page, "Changed").fill("one\n2\nthree\nfour\nfive");
   await expect(page.getByText("2 lines added")).toBeVisible();
@@ -352,22 +363,22 @@ test("two texts are compared, swapped and walked through", async ({ page }) => {
 });
 
 test("the counter, the readability checker and the generators answer", async ({ page }) => {
-  await page.goto("/tools/word-counter/");
+  await open(page, "/tools/word-counter/");
   await sheet(page).fill("Pie is good. Pie is very good, said the family 👨‍👩‍👧.");
   await expect(page.getByText("10 words").first()).toBeVisible();
-  await page.goto("/tools/readability/");
+  await open(page, "/tools/readability/");
   const bars = page.getByRole("slider");
   await bars.focus();
   await page.keyboard.press("Home");
   const first = await bars.getAttribute("aria-valuetext");
   await page.keyboard.press("ArrowRight");
   expect(await bars.getAttribute("aria-valuetext")).not.toBe(first);
-  await page.goto("/tools/text-generator/");
+  await open(page, "/tools/text-generator/");
   await expect(page.getByRole("textbox", { name: /Lorem|Result|text/i }).first()).toHaveValue(/ipsum/i);
 });
 
 test("wrong files, broken patterns and empty sheets explain themselves", async ({ page }) => {
-  await page.goto("/tools/text-cleaner/");
+  await open(page, "/tools/text-cleaner/");
   await sheet(page, "Messy text").fill("one  two");
   await expect(page.getByRole("textbox", { name: "Clean text" })).toHaveValue("one two");
   await sheet(page, "Messy text").click();
@@ -381,7 +392,7 @@ test("wrong files, broken patterns and empty sheets explain themselves", async (
   await settle(page);
   await shoot(page, "app-empty");
 
-  await page.goto("/tools/find-replace/");
+  await open(page, "/tools/find-replace/");
   await page.getByRole("checkbox", { name: "Regular expression" }).check();
   await page.getByRole("textbox", { name: "Find (regular expression)" }).fill("(");
   await expect(page.getByText(/Pattern error/)).toBeVisible();
@@ -390,7 +401,7 @@ test("wrong files, broken patterns and empty sheets explain themselves", async (
 });
 
 test("the shortcut for files also leads somewhere before the first click", async ({ page }) => {
-  await page.goto("/");
+  await open(page, "/");
   await settle(page);
   let opened = false;
   const chooser = page.waitForEvent("filechooser").then((window) => {
@@ -412,7 +423,7 @@ test("the shortcut for files also leads somewhere before the first click", async
 });
 
 test("a pattern that never ends is stopped, and the page stays awake", async ({ page }) => {
-  await page.goto("/tools/find-replace/");
+  await open(page, "/tools/find-replace/");
   await sheet(page).fill(`${"a".repeat(40)}!`);
   await page.getByRole("checkbox", { name: "Regular expression" }).check();
   await page.getByRole("textbox", { name: "Find (regular expression)" }).fill("(a+)+$");
@@ -423,7 +434,7 @@ test("a pattern that never ends is stopped, and the page stays awake", async ({ 
 test("a text of more than a million characters is worked on in the background", async ({ page }) => {
   const line = "The quick brown fox  jumps over the lazy dog.\n";
   const long = line.repeat(26_000);
-  await page.goto("/tools/text-cleaner/");
+  await open(page, "/tools/text-cleaner/");
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Open file" }).click();
   await (await chooser).setFiles(file("long.txt", long));
@@ -443,7 +454,7 @@ test("a text of more than a million characters is worked on in the background", 
 });
 
 test("the index finds a feature and opens its tool ready to use", async ({ page }) => {
-  await page.goto("/tools/");
+  await open(page, "/tools/");
   await page.keyboard.press("/");
   await page.keyboard.type("snake");
   await expect(page.getByRole("link", { name: /^snake_case/ })).toBeVisible();
@@ -451,7 +462,7 @@ test("the index finds a feature and opens its tool ready to use", async ({ page 
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/tools\/case-converter\/\?case=snake$/);
   await expect(page.getByRole("radio", { name: /^snake_case/ })).toBeChecked();
-  await page.goto("/tools/");
+  await open(page, "/tools/");
   await page.getByRole("searchbox").fill("zzzz");
   await expect(page.getByText(/^Nothing matches/)).toBeVisible();
 });
@@ -468,7 +479,7 @@ test("an own text comes back without the sample in front of it", async ({ page }
     };
     requestAnimationFrame(look);
   });
-  await page.goto("/");
+  await open(page, "/");
   await sheet(page).fill("My own words, and nobody else's.");
   await kept(page);
   await page.reload();
@@ -480,7 +491,7 @@ test("an own text comes back without the sample in front of it", async ({ page }
 test("a phone keeps the chain and its buttons in one row", async ({ page }) => {
   const problems = watch(page);
   await page.setViewportSize(sizes.phone);
-  await page.goto("/");
+  await open(page, "/");
   await page.getByRole("button", { name: "Fix everything" }).click();
   await page.getByRole("link", { name: "Open in the text cleaner" }).click();
   await expect(chips(page)).toHaveCount(3);
@@ -503,11 +514,11 @@ test("a phone keeps the chain and its buttons in one row", async ({ page }) => {
 });
 
 test("saved work can be looked up and cleared for good", async ({ page }) => {
-  await page.goto("/tools/text-cleaner/");
+  await open(page, "/tools/text-cleaner/");
   await sheet(page, "Messy text").fill("one  two");
   await page.getByRole("button", { name: /^Favourite/ }).click();
   await kept(page);
-  await page.goto("/privacy/");
+  await open(page, "/privacy/");
   await expect(page.getByText("The text on your desk", { exact: true })).toBeVisible();
   await expect(page.getByText("2 words")).toBeVisible();
   await settle(page);
@@ -516,7 +527,7 @@ test("saved work can be looked up and cleared for good", async ({ page }) => {
   await page.getByRole("dialog").getByRole("button", { name: "Clear saved work" }).click();
   await expect(page.getByText(/^Nothing\. Once you work on a text/)).toBeVisible();
   await kept(page);
-  await page.goto("/tools/text-cleaner/");
+  await open(page, "/tools/text-cleaner/");
   await expect(sheet(page, "Messy text")).toHaveValue(/newsletter/);
 });
 
@@ -533,7 +544,7 @@ for (const slug of toolSlugs) {
     const wide: string[] = [];
     for (const [size, viewport] of Object.entries(sizes) as [Size, { width: number; height: number }][]) {
       await page.setViewportSize(viewport);
-      await page.goto(`/tools/${slug}/`);
+      await open(page, `/tools/${slug}/`);
       await settle(page);
       for (const guilty of await overflow(page)) wide.push(`${size}: ${guilty}`);
       await shoot(page, `tool-${slug}-${size}`);
@@ -543,7 +554,7 @@ for (const slug of toolSlugs) {
       await page.evaluate((lang) => localStorage.setItem("loadout.language", lang), language);
       for (const size of ["phone", "desktop"] as const) {
         await page.setViewportSize(sizes[size]);
-        await page.goto(`/tools/${slug}/`);
+        await open(page, `/tools/${slug}/`);
         await expect(page.locator("html")).toHaveAttribute("lang", language);
         await settle(page);
         for (const guilty of await overflow(page)) wide.push(`${language} ${size}: ${guilty}`);
@@ -555,13 +566,13 @@ for (const slug of toolSlugs) {
 }
 
 test("the front page looks right in German, Arabic and Japanese", async ({ page }) => {
-  await page.goto("/");
+  await open(page, "/");
   const wide: string[] = [];
   for (const language of ["de", "ar", "ja"]) {
     await page.evaluate((lang) => localStorage.setItem("loadout.language", lang), language);
     for (const size of ["desktop", "phone"] as const) {
       await page.setViewportSize(sizes[size]);
-      await page.goto("/");
+      await open(page, "/");
       await expect(page.locator("html")).toHaveAttribute("lang", language);
       await settle(page, 900);
       for (const guilty of await overflow(page)) wide.push(`${language} ${size}: ${guilty}`);

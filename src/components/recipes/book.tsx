@@ -66,10 +66,10 @@ function Book({ stored, known }: { stored: readonly Recipe[]; known: boolean }) 
     if (turn.current !== turns) {
       turn.current = turns;
       reset(stored);
-    } else if (own !== stored) {
+    } else if (known && own !== stored) {
       void changeShelf((now) => ({ ...now, recipes: own })).then((kept) => setRefused(!kept));
     }
-  }, [own, stored, turns, reset]);
+  }, [known, own, stored, turns, reset]);
 
   const mine = own.find((recipe) => recipe.id === chosen);
   const given = mine ? undefined : (readyRecipes.find((recipe) => recipe.id === chosen) ?? readyRecipes[0]);
@@ -127,6 +127,7 @@ function Book({ stored, known }: { stored: readonly Recipe[]; known: boolean }) 
   const { pick, field } = useIntake({
     accept: textFiles,
     multiple: true,
+    enabled: known,
     dropText: t("Drop texts to run the recipe on, or a recipe to add"),
     onFiles: async (given) => {
       if (!roomFor([...(files ?? []), ...given])) return;
@@ -145,9 +146,9 @@ function Book({ stored, known }: { stored: readonly Recipe[]; known: boolean }) 
   useCommands([
     { id: "undo", title: t("Undo"), group: t("Edit"), keys: "mod+z", run: undo, when: canUndo },
     { id: "redo", title: t("Redo"), group: t("Edit"), keys: ["mod+shift+z", "mod+y"], run: redo, when: canRedo },
-    { id: "open", title: t("Choose files"), group: t("Recipes"), keys: "mod+o", run: () => pickByKey(pick) },
-    { id: "new-recipe", title: t("New recipe"), group: t("Recipes"), run: create },
-    { id: "add-recipe", title: t("Add a recipe from a file"), group: t("Recipes"), run: () => importing.current?.click() },
+    { id: "open", title: t("Choose files"), group: t("Recipes"), keys: "mod+o", run: () => pickByKey(pick), when: known },
+    { id: "new-recipe", title: t("New recipe"), group: t("Recipes"), run: create, when: known },
+    { id: "add-recipe", title: t("Add a recipe from a file"), group: t("Recipes"), run: () => importing.current?.click(), when: known },
   ]);
 
   const tab = (id: string, words: string, foreign: boolean) => (
@@ -158,7 +159,8 @@ function Book({ stored, known }: { stored: readonly Recipe[]; known: boolean }) 
     </li>
   );
   return (
-    <div className={s.book}>
+    // Nothing can be changed until it is known what is on the shelf: it would be written over.
+    <div className={s.book} inert={!known}>
       {field}
       <input
         ref={importing}

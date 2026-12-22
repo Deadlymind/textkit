@@ -38,9 +38,24 @@ export function duration(seconds: number) {
   return unit(s, "sec");
 }
 
-// Only look up engine diagnostics. Never use the text being processed as a key.
-export function diagnostic(message: string, fallback = "Could not process this text.") {
+export const TOO_LONG = "This took too long and was stopped. Try a shorter text or a simpler pattern.";
+export const FAILED = "Could not process this text.";
+/** What Chrome says about a broken pattern. Other browsers use words of their own, which only those see who read English. */
+const explained = new Set([
+  TOO_LONG,
+  "Unterminated group",
+  "Unmatched ')'",
+  "Unterminated character class",
+  "Range out of order in character class",
+  "Nothing to repeat",
+  "numbers out of order in {} quantifier",
+  "Invalid group",
+  "Invalid capture group name",
+  "\\ at end of pattern",
+]);
+
+/** An error of the engine in the visitor's language. Only these are looked up: the text being worked on is never a key. */
+export function diagnostic(message: string, fallback = FAILED): string {
   if (locale() === "en") return message;
-  const translated = t(message);
-  return translated === message ? t(fallback) : translated;
+  return t(explained.has(message) ? message : fallback);
 }

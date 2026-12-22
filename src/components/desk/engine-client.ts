@@ -1,3 +1,4 @@
+import { FAILED, TOO_LONG } from "@/lib/presentation";
 import { isQuick, runJob, type Job, type JobResult } from "@/lib/text/engine";
 import { hasPattern } from "@/lib/text/steps";
 
@@ -14,8 +15,6 @@ interface Ticket {
   done: (reply: Reply) => void;
 }
 
-export const TOO_LONG = "This took too long and was stopped. Try a shorter text or a simpler pattern.";
-const FAILED = "Could not process this text.";
 const PATIENCE = 30_000;
 const PATTERN_PATIENCE = 8_000;
 /** How long an answer that nobody wants any more may still take before the worker starts afresh. */
