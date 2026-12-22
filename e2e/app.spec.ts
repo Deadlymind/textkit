@@ -462,10 +462,13 @@ test("no language cuts the words of the buttons under a result", async ({ page }
 /** Makes the words of the app as long as a wordy translation would. */
 const stretch = (page: Page) =>
   page.evaluate(() => {
+    // No word twice, when the same page is looked at in several states.
+    const done = ((window as unknown as { longer?: WeakSet<Node> }).longer ??= new WeakSet<Node>());
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const nodes: Text[] = [];
-    while (walker.nextNode()) nodes.push(walker.currentNode as Text);
+    while (walker.nextNode()) if (!done.has(walker.currentNode)) nodes.push(walker.currentNode as Text);
     for (const node of nodes) {
+      done.add(node);
       const words = node.data.trim();
       if (!/\p{L}{2,}/u.test(words) || node.parentElement?.closest("[data-kit], [translate=no]:not(html), [data-user-content], [aria-hidden=true], script, style, noscript, svg, textarea")) continue;
       const length = Math.ceil(words.length * (words.length < 12 ? 1.6 : 1.4));
@@ -478,9 +481,11 @@ const stretch = (page: Page) =>
 const crowded = (page: Page) =>
   page.evaluate(() => {
     const list: string[] = [];
+    // An open window has the page to itself.
+    const scope = document.querySelector("dialog:modal") ?? document.body;
     const say = (one: Element) => `${one.tagName.toLowerCase()} “${(one.getAttribute("aria-label") ?? one.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 60)}”`;
     const seen = (one: HTMLElement) => one.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && one.getBoundingClientRect().width > 2 && one.getBoundingClientRect().height > 2;
-    for (const element of document.querySelectorAll<HTMLElement>("body *")) {
+    for (const element of scope.querySelectorAll<HTMLElement>("*")) {
       if (element.closest("[data-kit], [data-user-content], [translate=no], [aria-hidden=true], svg, textarea, select")) continue;
       const text = [...element.childNodes].find((node) => node.nodeType === 3 && (node.nodeValue ?? "").trim().length > 1);
       if (!text || !seen(element)) continue;
@@ -509,7 +514,7 @@ const crowded = (page: Page) =>
       }
       return { one, left, top, right, bottom, floats };
     };
-    const places = [...document.querySelectorAll<HTMLElement>("button, a[href], summary, select, input")].filter((one) => !one.closest("[data-kit]") && seen(one)).map(place);
+    const places = [...scope.querySelectorAll<HTMLElement>("button, a[href], summary, select, input")].filter((one) => !one.closest("[data-kit]") && seen(one)).map(place);
     places.forEach((a, index) => {
       for (const b of places.slice(index + 1)) {
         if (a.floats !== b.floats || a.one.contains(b.one) || b.one.contains(a.one)) continue;
@@ -520,24 +525,65 @@ const crowded = (page: Page) =>
     return list;
   });
 
-test("words of a longer language still fit everywhere", async ({ page }) => {
+/** What is wrong with a page whose words have become longer. */
+async function faults(page: Page, name: string, whole = false): Promise<string[]> {
+  // A drawer needs a moment to get out of the way when the page changes its layout.
+  await page.waitForTimeout(450);
+  await stretch(page);
+  await page.waitForTimeout(150);
+  const found = [...(await overflow(page)), ...(await crowded(page))].map((one) => `${name}: ${one}`);
+  await shoot(page, `app-long-${name}`, whole);
+  return found;
+}
+
+test("menus, drawers and editors have room for the words of a longer language", async ({ page }) => {
   test.setTimeout(240_000);
+  const press = (name: string | RegExp) => page.getByRole("button", { name, exact: true }).first().click();
+  const chained = async () => {
+    await press("Fix everything");
+    await page.getByRole("link", { name: "Open in the text cleaner" }).click();
+    await expect(chips(page)).toHaveCount(3);
+  };
+  const states: [name: string, address: string, sizes: Size[], reach: () => Promise<unknown>][] = [
+    ["fixed", "/", ["phone", "desktop"], () => press("Fix everything")],
+    ["chain", "/", ["phone", "tablet", "desktop"], chained],
+    ["options", "/tools/line-tools/", ["phone"], () => press("Options")],
+    ["continue", "/tools/text-cleaner/", ["phone", "desktop"], () => press("Continue with…")],
+    ["recipes", "/tools/text-cleaner/", ["phone", "desktop"], () => press("Recipes")],
+    ["save", "/tools/text-cleaner/", ["desktop"], () => press("Save as recipe")],
+    ["files", "/recipes/", ["phone", "desktop"], () => press("On many files")],
+    ["editor", "/recipes/", ["phone", "tablet", "desktop"], () => press("Make a copy to change")],
+  ];
   const found: string[] = [];
-  for (const route of routes()) {
-    await page.setViewportSize(sizes.desktop);
-    await open(page, route);
-    await settle(page);
-    await stretch(page);
-    for (const [name, size] of Object.entries({ ...sizes, laptop: { width: 1024, height: 768 }, small: { width: 360, height: 740 } })) {
-      await page.setViewportSize(size);
-      await page.waitForTimeout(200);
-      found.push(...[...(await overflow(page)), ...(await crowded(page))].map((one) => `${name} ${route}: ${one}`));
-      if (name !== "small") await shoot(page, `app-long-${nameOf(route)}-${name}`, name !== "tablet");
+  for (const [name, address, where, reach] of states) {
+    for (const size of where) {
+      await page.setViewportSize(sizes[size]);
+      await open(page, address);
+      await reach();
+      found.push(...(await faults(page, `${name}-${size}`)));
     }
   }
-  report("app-long-words", found);
+  report("app-long-states", found);
   expect(found).toEqual([]);
 });
+
+for (const half of [0, 1]) {
+  test(`words of a longer language still fit everywhere, half ${half + 1}`, async ({ page }) => {
+    test.setTimeout(240_000);
+    const found: string[] = [];
+    for (const route of routes().filter((_, index) => index % 2 === half)) {
+      await page.setViewportSize(sizes.desktop);
+      await open(page, route);
+      await settle(page);
+      for (const [name, size] of Object.entries({ ...sizes, laptop: { width: 1180, height: 800 }, narrow: { width: 1024, height: 768 }, small: { width: 360, height: 740 } })) {
+        await page.setViewportSize(size);
+        found.push(...(await faults(page, `${nameOf(route)}-${name}`)));
+      }
+    }
+    report(`app-long-words-${half + 1}`, found);
+    expect(found).toEqual([]);
+  });
+}
 
 test("hidden characters are named and taken out", async ({ page }) => {
   await open(page, "/tools/hidden-characters/");

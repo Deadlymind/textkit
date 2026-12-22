@@ -8,8 +8,9 @@
   padding-block: 0.7rem;
   border-block: 1.5px solid var(--pad);
 }
+/* With less room than this the buttons go below the chain. */
 .bar > ol {
-  flex: 1 1 17rem;
+  flex: 1 1 21rem;
   min-width: 0;
 }
 .bar .live {
@@ -22,6 +23,7 @@
 }
 .trying {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
   min-width: 6rem;
   max-width: 17rem;
@@ -41,6 +43,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.15rem;
+  margin-inline-start: auto;
 }
 .tools .save {
   margin-inline-start: 0.4rem;
@@ -71,17 +74,7 @@
     max-width: 100%;
   }
   .trying {
-    flex: 0 1 auto;
-    grid-template-columns: minmax(0, 1fr);
     padding-inline: 0.65rem;
-  }
-  /* Its words go on in a second line instead of being cut. Only what somebody typed can be longer than that. */
-  .bar .trying small {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow-wrap: anywhere;
-    white-space: normal;
   }
   .bar .live > button {
     max-width: 55vw;

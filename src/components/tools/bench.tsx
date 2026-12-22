@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { t } from "@/i18n";
 import { glide } from "@/lib/motion";
 import { useLocale } from "@/use-locale";
@@ -45,6 +45,50 @@ function Pane({ pane, place, shown }: { pane: PaneSpec; place: "text" | "other" 
 }
 
 /**
+ * Sheets that lie side by side begin on one line. Where long words send a part of one head into a
+ * second row, the heads beside it grow along. What comes back belongs on the table around them.
+ */
+function useLevelHeads(language: string): RefObject<HTMLDivElement | null> {
+  const table = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const around = table.current;
+    if (!around) return;
+    const heads = [s.head, s.optionsHead].flatMap((name) => [...around.getElementsByClassName(name)]).filter((head) => head instanceof HTMLElement);
+    const level = () => {
+      const rows = new Map<number, HTMLElement[]>();
+      for (const head of heads) {
+        head.style.minHeight = "";
+        delete head.dataset.tall;
+        const top = Math.round(head.parentElement?.getBoundingClientRect().top ?? 0);
+        rows.set(top, [...(rows.get(top) ?? []), head]);
+      }
+      // A phone shows one sheet at a time.
+      if (window.matchMedia("(max-width: 760px)").matches) return;
+      for (const row of rows.values()) {
+        const same = new Set(row.map((head) => head.offsetHeight)).size < 2;
+        if (same) continue;
+        for (const head of row) head.dataset.tall = "";
+        const most = Math.max(...row.map((head) => head.offsetHeight));
+        // The highest one stays free, so that it is noticed when it needs less again.
+        for (const head of row) if (head.offsetHeight < most) head.style.minHeight = `${most}px`;
+      }
+    };
+    level();
+    let next = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(next);
+      next = requestAnimationFrame(level);
+    });
+    for (const head of heads) observer.observe(head);
+    return () => {
+      cancelAnimationFrame(next);
+      observer.disconnect();
+    };
+  }, [language]);
+  return table;
+}
+
+/**
  * The table every tool works at: the text, what to do with it, the result. On a phone the sheets
  * become tabs, the options come up from below and the export stays at the bottom edge.
  */
@@ -64,7 +108,7 @@ export function Bench({ sheets = [], result, options, optionsName, actions, belo
   side?: string;
   onSide?: (id: string) => void;
 }) {
-  useLocale();
+  const table = useLevelHeads(useLocale());
   const id = useId();
   const [ownSide, setOwnSide] = useState(sheets[0]?.id ?? result.id);
   const side = chosenSide ?? ownSide;
@@ -72,7 +116,6 @@ export function Bench({ sheets = [], result, options, optionsName, actions, belo
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const drawer = useRef<HTMLElement>(null);
-  const table = useRef<HTMLDivElement>(null);
   const close = () => {
     setOpen(false);
     toggle.current?.focus({ preventScroll: true });

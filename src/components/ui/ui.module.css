@@ -205,6 +205,9 @@
   font-weight: 550;
   line-height: 1.2;
   text-align: center;
+  /* A single long word breaks rather than sticking out. */
+  hyphens: auto;
+  overflow-wrap: anywhere;
   cursor: pointer;
   transition:
     background-color var(--quick) var(--ease),

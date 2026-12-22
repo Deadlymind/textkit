@@ -15,8 +15,9 @@
   gap: 0.35rem 0.3rem;
   min-width: 0;
 }
+/* Room for the names that come with the app. Only one that somebody made up can be longer. */
 .shelf li {
-  max-width: 17rem;
+  max-width: min(24rem, 100%);
 }
 .shelf p {
   display: flex;
