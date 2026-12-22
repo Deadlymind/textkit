@@ -142,6 +142,11 @@ button.stepName:hover strong {
 :global(html:not(.dark)) :is(.run, .stepOptions) {
   --sheet: #f1edff;
 }
+/* While the options of a step are gone through, what they do stays in sight. */
+.stay {
+  position: sticky;
+  top: 1.25rem;
+}
 .on {
   display: flex;
   gap: 1.5rem;

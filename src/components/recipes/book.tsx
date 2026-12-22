@@ -220,15 +220,17 @@ function Book({ stored, known }: { stored: readonly Recipe[]; known: boolean }) 
         </section>
 
         <section className={s.run} aria-label={t("Run it")}>
-          <div className={s.on} role="group" aria-label={t("Run it on")}>
-            <button type="button" aria-pressed={on === "text"} onClick={() => setOn("text")}>
-              {t("On one text")}
-            </button>
-            <button type="button" aria-pressed={on === "files"} onClick={() => setOn("files")}>
-              {t("On many files")}
-            </button>
+          <div className={s.stay}>
+            <div className={s.on} role="group" aria-label={t("Run it on")}>
+              <button type="button" aria-pressed={on === "text"} onClick={() => setOn("text")}>
+                {t("On one text")}
+              </button>
+              <button type="button" aria-pressed={on === "files"} onClick={() => setOn("files")}>
+                {t("On many files")}
+              </button>
+            </div>
+            {on === "text" ? <RunText name={name} steps={steps} one={one} /> : <RunFiles name={name} steps={steps} files={files} onPick={pick} onClear={() => setFiles(null)} />}
           </div>
-          {on === "text" ? <RunText name={name} steps={steps} one={one} /> : <RunFiles name={name} steps={steps} files={files} onPick={pick} onClear={() => setFiles(null)} />}
         </section>
       </article>
     </div>

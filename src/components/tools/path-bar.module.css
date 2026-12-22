@@ -16,9 +16,14 @@
   align-items: center;
   gap: 0.35rem;
 }
+.bar .live > button {
+  flex: none;
+  white-space: nowrap;
+}
 .trying {
   display: grid;
   align-content: center;
+  min-width: 6rem;
   max-width: 17rem;
   min-height: 3rem;
   padding: 0.35rem 0.8rem 0.3rem;

@@ -10,7 +10,7 @@ export const faqGroups: { title: string; questions: Question[] }[] = [
     questions: [
       {
         q: "Is my text uploaded to a server?",
-        a: "No. TextKit has no backend. Your text is processed by JavaScript running in your own browser, in a background thread on your device. Nothing you type, paste or open is sent anywhere. Once a page has loaded you can go offline and it keeps working.",
+        a: "No. TextKit has no backend. Your text is processed by JavaScript running in your own browser, on your device. Nothing you type, paste or open is sent anywhere. Once a page has loaded you can go offline and it keeps working.",
       },
       {
         q: "Does TextKit remember my text?",

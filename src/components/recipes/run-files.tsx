@@ -73,25 +73,23 @@ export function RunFiles({ name, steps, files, onPick, onClear }: {
   // One file after the other, and only those that have not been through these very steps.
   const known = useRef(new Map<string, Outcome>());
   useEffect(() => {
-    let active = true;
+    const over = new AbortController();
     for (const id of [...known.current.keys()]) if (!pile.some((file) => file.id === id)) known.current.delete(id);
     const run = async () => {
       for (const file of pile) {
         if (fits(known.current.get(file.id), file)) continue;
-        const reply = await answer("recipe-files", { tool: "chain", text: file.text, steps, language });
-        if (!active) return;
+        const reply = await answer("recipe-files", { tool: "chain", text: file.text, steps, language }, over.signal);
+        if (over.signal.aborted) return;
         const output = reply.ok ? reply.result.output : "";
         const error = reply.ok ? reply.result.stages.find((stage) => stage.error)?.error : reply.error;
         known.current.set(file.id, { steps, text: file.text, language, output, before: countWords(file.text), after: countWords(output), error });
         setOutcomes(new Map(known.current));
         await pause();
-        if (!active) return;
+        if (over.signal.aborted) return;
       }
     };
     void run();
-    return () => {
-      active = false;
-    };
+    return () => over.abort();
   }, [pile, steps, language, fits]);
 
   const outcomeOf = (file: Pile) => fits(outcomes.get(file.id), file);

@@ -5,7 +5,7 @@ import { useBase, useDesk } from "@/components/desk/desk";
 import { exportName, shownLength } from "@/components/desk/files";
 import { Sheet, type MarkLayer } from "@/components/desk/sheet";
 import { useChain } from "@/components/desk/use-chain";
-import { useJob } from "@/components/desk/use-job";
+import { useJob, useSlow } from "@/components/desk/use-job";
 import { StepPanel } from "@/components/options/panel";
 import { t } from "@/i18n";
 import { diagnostic, number } from "@/lib/presentation";
@@ -31,7 +31,9 @@ export interface StepBenchState<T extends StepTool> {
   base: string;
   /** What this step gets to work on. */
   text: string;
-  /** The steps that led to it. */
+  /** How many steps are in front of this one. */
+  before: number;
+  /** How many of them are in the text already. */
   folded: number;
   sample: boolean;
   step: StepOf<T>;
@@ -82,7 +84,8 @@ export function useStepBench<T extends StepTool>(slug: ToolSlug, tool: T, demo?:
     language,
     base,
     text: chain.text,
-    folded: before.length,
+    before: before.length,
+    folded: chain.folded,
     sample,
     step,
     editing: kept !== null,
@@ -126,7 +129,7 @@ export function StepBench<T extends StepTool>({ bench, lead, about, layers, text
 }) {
   const desk = useDesk();
   const { strip, field, put } = useTextIntake();
-  const { slug, text, base, folded, editing, result, error, pending } = bench;
+  const { slug, text, base, before, folded, editing, result, error, pending } = bench;
   // The union of all steps and the step of one tool are the same thing here, only the compiler cannot tell.
   const step = bench.step as unknown as Step;
   const [chosen, setView] = useState<View>(views[0]);
@@ -134,7 +137,7 @@ export function StepBench<T extends StepTool>({ bench, lead, about, layers, text
   const canCompare = text.length + output.length <= comparable * 2;
   const view = chosen === "changes" && !canCompare ? "plain" : chosen;
   const open = views.filter((one) => one !== "changes" || canCompare);
-  const place = folded + 1;
+  const place = before + 1;
 
   const keep = () => {
     if (editing || doesNothing(step)) return;
@@ -145,11 +148,12 @@ export function StepBench<T extends StepTool>({ bench, lead, about, layers, text
     desk.edit(null);
   };
 
+  const slow = useSlow(pending);
   const said = note ?? (output ? lengthNote(text, output) : "");
   const resultPane: PaneSpec = {
     id: "result",
     name: resultName ?? t("Result"),
-    note: pending ? t("Working…") : editing ? [t("after step {n}", { n: place }), said].filter(Boolean).join(", ") : said,
+    note: slow ? t("Working…") : editing ? [t("after step {n}", { n: place }), said].filter(Boolean).join(", ") : said,
     extra: open.length > 1 ? <ViewSwitch views={open} view={view} listName={listName} onView={setView} /> : null,
     body: error ? (
       <p className={s.error} role="alert">

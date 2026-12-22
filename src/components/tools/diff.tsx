@@ -3,7 +3,7 @@
 import { ArrowDown, ArrowLeftRight, ArrowUp, ClipboardPaste, Eraser, FolderOpen } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { pasteText, readTextFile, textFiles } from "@/components/desk/files";
-import { useJob } from "@/components/desk/use-job";
+import { useJob, useSlow } from "@/components/desk/use-job";
 import o from "@/components/options/options.module.css";
 import { Button } from "@/components/ui/button";
 import { Check, Choice, Group } from "@/components/ui/fields";
@@ -53,6 +53,7 @@ export function Diff() {
   const empty = !left && !right;
   const output = result && !empty ? formatDiff(result, marker) : "";
   const wrong = error ?? work.error;
+  const slow = useSlow(pending || work.pending);
 
   const openSecond = async (file: File) => {
     const opened = await readTextFile(file, language);
@@ -140,7 +141,7 @@ export function Diff() {
         result={{
           id: "result",
           name: t("Differences"),
-          note: pending || work.pending ? (
+          note: slow ? (
             t("Working…")
           ) : result && !empty && !result.identical ? (
             <>

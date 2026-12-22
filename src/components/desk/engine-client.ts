@@ -111,7 +111,10 @@ export function ask<J extends Job>(lane: string, job: J, done: (reply: Reply<J>)
   };
 }
 
-/** The same as a promise, for work that goes through many texts. */
-export function answer<J extends Job>(lane: string, job: J): Promise<Reply<J>> {
-  return isQuick(job) ? Promise.resolve(attempt(job)) : new Promise((resolve) => ask(lane, job, resolve));
+/** The same as a promise, for work that goes through many texts. Once the signal calls the question off, nothing more comes. */
+export function answer<J extends Job>(lane: string, job: J, signal?: AbortSignal): Promise<Reply<J>> {
+  if (isQuick(job)) return Promise.resolve(attempt(job));
+  return new Promise((resolve) => {
+    signal?.addEventListener("abort", ask(lane, job, resolve), { once: true });
+  });
 }

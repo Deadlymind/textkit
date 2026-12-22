@@ -73,4 +73,4 @@ export function copyText(text: string): Promise<boolean> {
 export const textBlob = (text: string, crlf = false): Blob => new Blob([crlf ? text.replace(/\n/g, "\r\n") : text], { type: "text/plain;charset=utf-8" });
 
 /** "minutes.txt" and "clean" make "minutes-clean"; a text without a name is one of ours. */
-export const exportName = (name: string | null, about: string): string => `${name ?? "textkit"}-${about}`;
+export const exportName = (name: string | null, about: string): string => `${name || "textkit"}-${about}`;

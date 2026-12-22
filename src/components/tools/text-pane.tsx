@@ -22,7 +22,7 @@ export interface WorkingText {
   /** What it leads to: the text a tool works on. */
   text: string;
   stages: readonly Stage[];
-  /** How many steps led to it. */
+  /** How many of the steps are in it already. */
   folded: number;
   /** True while the tool shows its own sample. */
   sample: boolean;
@@ -36,12 +36,12 @@ export function useWorkingText(slug: ToolSlug): WorkingText {
   const desk = useDesk();
   const base = useBase(slug, language);
   const { steps, text: own, minutes } = desk.state;
-  const { text, stages, pending, error } = useChain("bench-text", base, steps, language);
-  return { desk, language, base, text, stages, folded: steps.length, sample: own === null && !minutes, pending, error };
+  const chain = useChain("bench-text", base, steps, language);
+  return { desk, language, base, ...chain, sample: own === null && !minutes };
 }
 
 /** Words of a text, or null when counting them would take too long for every letter typed. */
-export const quickWords = (text: string): number | null => (text.length > 400_000 ? null : countWords(text));
+export const quickWords = (text: string): number | null => (text.length > 100_000 ? null : countWords(text));
 
 export function lengthOf(text: string): string {
   const count = quickWords(text);

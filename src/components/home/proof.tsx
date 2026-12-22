@@ -16,7 +16,7 @@ import { plural, t } from "@/i18n";
 import { save, useCommands, useIntake } from "@/kit";
 import { calm, glide } from "@/lib/motion";
 import { noteOn } from "@/lib/notes";
-import { duration, number } from "@/lib/presentation";
+import { diagnostic, duration, number } from "@/lib/presentation";
 import { newId } from "@/lib/shelf";
 import { defaultCountOptions } from "@/lib/text/count";
 import type { Job } from "@/lib/text/engine";
@@ -210,7 +210,7 @@ export function Proof() {
             ? undefined
             : (typed) => {
                 stop();
-                desk.type(typed, steps.length);
+                desk.type(typed, chain.folded);
               }
         }
         onReplace={put}
@@ -221,6 +221,11 @@ export function Proof() {
         placeholder={t("Type or paste text here, or drop a text file…")}
         field={field}
       >
+        {chain.error ? (
+          <p className={s.long} role="alert">
+            {diagnostic(chain.error)}
+          </p>
+        ) : null}
         {tooLong ? (
           <p className={s.long}>
             {t("Large text: {total} characters. The sheet shows the first {limit} and cannot be typed into. Everything is still read, fixed and saved.", { total: number(text.length), limit: number(shownLength) })}

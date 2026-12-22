@@ -93,16 +93,51 @@
   flex: 1;
   min-height: var(--sheet-height);
 }
-.slot > * {
+.track {
+  /* The paper has its edge here, and the line around it that shows where one is typing. */
+  --sheet-edge: transparent;
+  --sheet-focus: transparent;
   position: absolute;
   inset: 0;
+  background: var(--sheet);
+  box-shadow: 0 0 0 1px var(--sheet-line);
 }
-.slot[data-natural] {
+.track:has(textarea:focus-visible) {
+  outline: 3px solid var(--violet);
+}
+.slot .track > * {
+  height: 100%;
+}
+.slot[data-natural],
+.slot[data-natural] .track {
   display: grid;
 }
-.slot[data-natural] > * {
+.slot[data-natural] .track {
   position: relative;
   inset: auto;
+}
+.slot[data-natural] .track > * {
+  height: auto;
+}
+@media (min-width: 761px) {
+  .head {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    background: var(--ground);
+    box-shadow:
+      2px 0 0 var(--ground),
+      -2px 0 0 var(--ground);
+  }
+}
+/* The paper is as long as the options beside it, and the words on it follow the window down there:
+   a change to the last option shows as well as one to the first. */
+@media (min-width: 1101px) {
+  .slot:not([data-natural]) .track > * {
+    position: sticky;
+    top: 3.25rem;
+    height: min(100%, calc(100dvh - 7.25rem));
+  }
 }
 
 /* What can be done with a sheet stays at the lower edge of the window for as long as the sheet is on it. */

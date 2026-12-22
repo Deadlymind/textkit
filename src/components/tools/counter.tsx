@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { exportName } from "@/components/desk/files";
-import { useJob } from "@/components/desk/use-job";
+import { useJob, useSlow } from "@/components/desk/use-job";
 import o from "@/components/options/options.module.css";
 import { Check, Choice, Group, NumberBox } from "@/components/ui/fields";
 import { plural, t } from "@/i18n";
@@ -175,6 +175,7 @@ export function Counter() {
   const { result: stats, pending, error } = useJob("count", job);
   const output = stats && text ? report(stats) : "";
   const wrong = error ?? work.error;
+  const slow = useSlow(pending || work.pending);
 
   return (
     <>
@@ -185,7 +186,7 @@ export function Counter() {
         result={{
           id: "result",
           name: t("Counts"),
-          note: pending || work.pending ? t("Working…") : null,
+          note: slow ? t("Working…") : null,
           natural: true,
           body: wrong ? (
             <p className={s.error} role="alert">

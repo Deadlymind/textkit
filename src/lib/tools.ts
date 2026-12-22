@@ -188,7 +188,7 @@ export const tools: ToolInfo[] = [
       },
       {
         title: "Private by design",
-        body: "Both texts stay in this browser tab. The comparison runs on your device in a background thread, so contracts, source code and drafts are never sent anywhere.",
+        body: "Both texts stay in this browser. The comparison runs on your device, so contracts, source code and drafts are never sent anywhere.",
       },
     ],
   },

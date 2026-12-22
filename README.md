@@ -4,7 +4,7 @@
 
 Put your text down, it tells you what it needs. TextKit reads a text, marks what stands out with a highlighter and puts the button that fixes it right beside it. Eleven tools go further from there, each step can be changed later, and a chain of steps can be kept as a recipe for the next hundred files.
 
-**[textkit.deadlymind.com](https://textkit.deadlymind.com)** is free, needs no account and works without a connection.
+**[textkit.deadlymind.com](https://textkit.deadlymind.com)** is free, needs no account and, after the first visit, works without a connection.
 
 ## What it does
 

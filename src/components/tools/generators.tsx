@@ -5,7 +5,7 @@ import { useCallback, useMemo, type ReactNode } from "react";
 import { useDesk } from "@/components/desk/desk";
 import { shownLength } from "@/components/desk/files";
 import { Sheet } from "@/components/desk/sheet";
-import { useJob } from "@/components/desk/use-job";
+import { useJob, useSlow } from "@/components/desk/use-job";
 import o from "@/components/options/options.module.css";
 import { freshSeed } from "@/components/options/types";
 import { Button } from "@/components/ui/button";
@@ -100,6 +100,7 @@ function Maker({ kind, lead }: { kind: "lorem" | "random"; lead: ReactNode }) {
   }, [kind, lorem, random, language]);
   const { result, pending, error } = useJob("maker", job);
   const output = result?.output ?? "";
+  const slow = useSlow(pending);
 
   return (
     <>
@@ -110,7 +111,7 @@ function Maker({ kind, lead }: { kind: "lorem" | "random"; lead: ReactNode }) {
         result={{
           id: "result",
           name: t(names[kind]),
-          note: pending ? t("Working…") : lengthOf(output),
+          note: slow ? t("Working…") : lengthOf(output),
           extra: (
             <Button kind="quiet" icon={Dices} onClick={() => desk.setOptions(kind, { seed: freshSeed() })}>
               {t("New text")}

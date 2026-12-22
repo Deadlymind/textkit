@@ -37,7 +37,7 @@ function Pane({ pane, place, shown }: { pane: PaneSpec; place: "text" | "other" 
         {pane.extra ? <div className={s.extra}>{pane.extra}</div> : null}
       </header>
       <div className={s.slot} data-natural={pane.natural || undefined}>
-        {pane.body}
+        <div className={s.track}>{pane.body}</div>
       </div>
       {pane.strip ? <div className={s.strip}>{pane.strip}</div> : null}
     </section>

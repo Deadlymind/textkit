@@ -7,6 +7,7 @@ import { useDesk } from "@/components/desk/desk";
 import { copyText, exportName, pasteText, shownLength, textBlob } from "@/components/desk/files";
 import { Sheet } from "@/components/desk/sheet";
 import { useChain, type ChainRun } from "@/components/desk/use-chain";
+import { useSlow } from "@/components/desk/use-job";
 import { lengthNote } from "@/components/tools/step-bench";
 import { lengthOf } from "@/components/tools/text-pane";
 import { Button } from "@/components/ui/button";
@@ -51,6 +52,7 @@ export function RunText({ name, steps, one }: { name: string; steps: readonly St
   const file = fileName(exportName(null, name), "txt");
   const download = () => save(textBlob(run.text), file);
   const useful = run.text !== "" && !run.error;
+  const slow = useSlow(run.pending);
   useCommands([
     { id: "copy", title: t("Copy the result"), group: t("Result"), run: () => void copyText(run.text), when: useful },
     { id: "download", title: t("Download the result"), group: t("Result"), keys: "mod+s", run: download, when: useful },
@@ -72,7 +74,7 @@ export function RunText({ name, steps, one }: { name: string; steps: readonly St
         <h3>
           {t("Text")} <small>{sample ? t("a sample, paste your own over it") : lengthOf(text)}</small>
         </h3>
-        <Sheet label={t("Your text")} text={text.slice(0, shownLength)} onType={text.length > shownLength ? undefined : setText} placeholder={t("Type or paste text here, or drop a text file…")} className={s.sheet} />
+        <Sheet label={t("Your text")} text={text.slice(0, shownLength)} onType={text.length > shownLength ? undefined : setText} onReplace={setText} placeholder={t("Type or paste text here, or drop a text file…")} className={s.sheet} />
         <p>
           <Button icon={ClipboardPaste} onClick={() => void paste()}>
             {t("Paste a text")}
@@ -84,7 +86,7 @@ export function RunText({ name, steps, one }: { name: string; steps: readonly St
       </section>
       <section aria-label={t("Result")}>
         <h3>
-          {t("Result")} <small aria-live="polite">{run.pending ? t("Working…") : run.error ? "" : run.text === text ? t("the same as the text") : lengthNote(text, run.text)}</small>
+          {t("Result")} <small aria-live="polite">{slow ? t("Working…") : run.error ? "" : run.text === text ? t("the same as the text") : lengthNote(text, run.text)}</small>
         </h3>
         {run.error ? (
           <p className={s.wrong} role="alert">

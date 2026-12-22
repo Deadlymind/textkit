@@ -5,10 +5,10 @@
   flex-direction: column;
   min-width: 0;
   background: var(--sheet);
-  box-shadow: 0 0 0 1px var(--sheet-line);
+  box-shadow: 0 0 0 1px var(--sheet-edge, var(--sheet-line));
 }
 .paper:has(textarea:focus-visible) {
-  outline: 3px solid var(--violet);
+  outline: 3px solid var(--sheet-focus, var(--violet));
   outline-offset: 0;
 }
 .scroll {

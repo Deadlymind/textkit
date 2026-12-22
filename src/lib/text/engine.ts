@@ -94,7 +94,7 @@ export function runJob<J extends Job>(job: J): JobResult<J> {
   return run(job) as JobResult<J>;
 }
 
-const QUICK = 60_000;
+const QUICK = 20_000;
 
 /**
  * Whether a job is over within a few milliseconds, so that it may run in the page itself.
@@ -107,7 +107,7 @@ export function isQuick(job: Job): boolean {
     case "chain":
       return job.text.length * Math.max(1, job.steps.length) <= QUICK * 4 && !hasPattern(job.steps) && job.steps.reduce((size, step) => size * growth(step), job.text.length) <= QUICK * 4;
     case "tidy":
-      return job.text.length <= QUICK / 10 && !hasPattern(job.steps);
+      return job.text.length <= QUICK / 5 && !hasPattern(job.steps);
     case "glance":
       return job.text.length <= QUICK / 6;
     case "matches":

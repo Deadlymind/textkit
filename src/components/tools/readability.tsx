@@ -5,7 +5,7 @@ import { useMemo, useRef, useState } from "react";
 import { exportName } from "@/components/desk/files";
 import { SentenceBars } from "@/components/desk/sentence-bars";
 import { showPlace, type MarkLayer } from "@/components/desk/sheet";
-import { useJob } from "@/components/desk/use-job";
+import { useJob, useSlow } from "@/components/desk/use-job";
 import o from "@/components/options/options.module.css";
 import { Button } from "@/components/ui/button";
 import { Group, NumberBox } from "@/components/ui/fields";
@@ -115,6 +115,7 @@ export function Readability() {
   const shown = chosen ?? (bars[bar] ? sentences.slice(bars[bar].first, bars[bar].last + 1).find((one) => one.words === bars[bar].words) : undefined);
   const output = result && result.total && of ? report(result, of.text, long) : "";
   const wrong = error ?? work.error;
+  const slow = useSlow(pending || work.pending);
 
   return (
     <>
@@ -135,7 +136,7 @@ export function Readability() {
         result={{
           id: "result",
           name: t("How it reads"),
-          note: pending || work.pending ? t("Working…") : result?.total ? plural(result.total, "{count} sentence", "{count} sentences") : null,
+          note: slow ? t("Working…") : result?.total ? plural(result.total, "{count} sentence", "{count} sentences") : null,
           natural: true,
           body: wrong ? (
             <p className={s.error} role="alert">

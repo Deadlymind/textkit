@@ -17,7 +17,7 @@ const sections: { title: string; body: string[] }[] = [
   {
     title: "What happens to your text",
     body: [
-      "When you type, paste, drop or open a file, your browser hands the text to the page using the standard input, Clipboard and File APIs. The tools then work on it in a background thread (a Web Worker) on your device.",
+      "When you type, paste, drop or open a file, your browser hands the text to the page using the standard input, Clipboard and File APIs. The tools then work on it right there, on your device.",
       "Results are shown in the page. Copy places them on your clipboard, and Download saves them through your browser's normal download mechanism. Files you open are never modified.",
     ],
   },

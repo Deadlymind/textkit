@@ -13,6 +13,20 @@ export interface Run<J extends Job, R = JobResult<J>> {
   error: string | null;
 }
 
+/** True once something has been pending for longer than a moment: "Working…" should not flash with every letter. */
+export function useSlow(pending: boolean): boolean {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(() => setSlow(true), 300);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [pending]);
+  return pending && slow;
+}
+
 const idle: Run<never, never> = { result: null, of: null, pending: false, error: null };
 
 /**

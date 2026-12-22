@@ -122,6 +122,19 @@ for (const size of ["desktop", "phone"] as const) {
   });
 }
 
+test("the result stays in sight while the last options are changed", async ({ page }) => {
+  await page.goto("/tools/line-tools/");
+  await sheet(page, "Your lines").fill("pear\napple\npear\n\nfig");
+  const result = page.getByRole("textbox", { name: "Result" });
+  await expect(result).toHaveValue("apple\nfig\npear");
+  await page.getByRole("checkbox", { name: "Join into one line" }).check();
+  await expect(result).toHaveValue("apple, fig, pear");
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+  expect((await result.boundingBox())?.y).toBeGreaterThanOrEqual(0);
+  await settle(page);
+  await shoot(page, "app-lines-last-option");
+});
+
 test("the whole front page works from the keyboard", async ({ page }) => {
   await page.goto("/");
   const notes = page.locator("[data-note]");
@@ -160,6 +173,7 @@ test("a chain grows from tool to tool, and every step in it can be changed", asy
 
   // On to capitals; the cleaner has nothing left to do, but the step is live and goes along.
   await page.getByRole("button", { name: "Continue with…" }).click();
+  await settle(page);
   await shoot(page, "app-continue-menu");
   await page.getByRole("button", { name: "Case converter" }).click();
   await expect(page).toHaveURL(/\/tools\/case-converter\/$/);
@@ -337,6 +351,8 @@ test("the counter, the readability checker and the generators answer", async ({ 
 
 test("wrong files, broken patterns and empty sheets explain themselves", async ({ page }) => {
   await page.goto("/tools/text-cleaner/");
+  await sheet(page, "Messy text").fill("one  two");
+  await expect(page.getByRole("textbox", { name: "Clean text" })).toHaveValue("one two");
   await sheet(page, "Messy text").click();
   const chooser = page.waitForEvent("filechooser");
   await page.keyboard.press("Control+o");
@@ -359,12 +375,20 @@ test("wrong files, broken patterns and empty sheets explain themselves", async (
 test("the shortcut for files also leads somewhere before the first click", async ({ page }) => {
   await page.goto("/");
   await settle(page);
-  // Browsers do not open their file window on a shortcut alone: then a button appears that does.
-  await page.keyboard.press("Control+o");
+  let opened = false;
+  const chooser = page.waitForEvent("filechooser").then((window) => {
+    opened = true;
+    return window;
+  });
+  // Whether a shortcut alone may open the file window is up to the browser. Where it may not, a button appears that does.
   const message = page.locator(".k-toast");
-  await expect(message).toContainText("Your browser opens files only after a click.");
-  const chooser = page.waitForEvent("filechooser");
-  await message.getByRole("button", { name: "Open file" }).click();
+  await expect(async () => {
+    await page.keyboard.press("Control+o");
+    await page.waitForTimeout(300);
+    expect(opened || (await message.isVisible())).toBe(true);
+  }).toPass();
+  test.info().annotations.push({ type: "file window", description: opened ? "opened by the shortcut" : "opened by the button" });
+  if (!opened) await message.getByRole("button", { name: "Open file" }).click();
   await (await chooser).setFiles(file("letter.txt", "Dear  oven,"));
   await expect(sheet(page)).toHaveValue("Dear  oven,");
   await expect(page.locator("[data-note]")).toHaveCount(1);
