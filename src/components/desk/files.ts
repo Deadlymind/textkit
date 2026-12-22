@@ -1,8 +1,8 @@
 "use client";
 
-import { t } from "@/i18n";
+import { plural, t } from "@/i18n";
 import { copy, readableSize, toast } from "@/kit";
-import { number } from "@/lib/presentation";
+import { countGraphemes } from "@/lib/text/segment";
 
 export const textFiles = ".txt,.md,.markdown,.csv,.tsv,.json,.log,.html,.htm,.xml,.yaml,.yml,.srt,.vtt,.ini,.conf,.sql,.js,.ts,.css,.py,.rtf,text/*";
 const largest = 25_000_000;
@@ -67,7 +67,8 @@ export async function pasteText(): Promise<string | null> {
 }
 
 export function copyText(text: string): Promise<boolean> {
-  return copy(text, t("Copied {n} characters", { n: number(text.length) }));
+  // As the counter counts them, except in a text so long that nobody checks.
+  return copy(text, plural(text.length > 100_000 ? text.length : countGraphemes(text), "Copied {count} character", "Copied {count} characters"));
 }
 
 export const textBlob = (text: string, crlf = false): Blob => new Blob([crlf ? text.replace(/\n/g, "\r\n") : text], { type: "text/plain;charset=utf-8" });

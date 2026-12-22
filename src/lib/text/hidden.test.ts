@@ -8,7 +8,7 @@ describe("fixHidden", () => {
     const result = fixHidden("a\u200bb\u2060c\u00add");
     expect(result.output).toBe("abcd");
     expect(result.count).toBe(3);
-    expect(result.rows.map((row) => [codePoint(row.code), row.name, row.count])).toEqual([
+    expect(result.rows.map((row) => [codePoint(row.code), row.name.text, row.count])).toEqual([
       ["U+00AD", "Soft hyphen", 1],
       ["U+200B", "Zero width space", 1],
       ["U+2060", "Word joiner", 1],
@@ -24,7 +24,7 @@ describe("fixHidden", () => {
   it("finds letters from another alphabet inside a word", () => {
     const result = fixHidden("p\u0430ypal and \u0440\u0430y");
     expect(result.output).toBe("paypal and pay");
-    expect(result.rows[0]).toMatchObject({ code: 0x430, name: "Cyrillic small letter a", to: "a", count: 2 });
+    expect(result.rows[0]).toMatchObject({ code: 0x430, name: { text: "Cyrillic small letter {letter}", letter: "a" }, to: "a", count: 2 });
   });
 
   it("leaves real Russian, Greek and Ukrainian words alone", () => {
@@ -83,10 +83,24 @@ describe("findHidden", () => {
 
 describe("hiddenName", () => {
   it("names characters the way Unicode does", () => {
-    expect(hiddenName(0)).toBe("Null");
-    expect(hiddenName(0x202e)).toBe("Right-to-left override");
-    expect(hiddenName(0xfe0f)).toBe("Variation selector-16");
-    expect(hiddenName(0xe0041)).toBe("Tag character A");
-    expect(hiddenName(0x69)).toBe("Latin small letter i");
+    expect(hiddenName(0x202e)).toEqual({ text: "Right-to-left override" });
+    expect(hiddenName(0x456)).toEqual({ text: "Cyrillic small letter Byelorussian-Ukrainian i" });
+  });
+
+  it("keeps the letter apart from the words around it", () => {
+    expect(hiddenName(0x69)).toEqual({ text: "Latin small letter {letter}", letter: "i" });
+    expect(hiddenName(0x50)).toEqual({ text: "Latin capital letter {letter}", letter: "p" });
+    expect(hiddenName(0x41a)).toEqual({ text: "Cyrillic capital letter {letter}", letter: "ka" });
+    expect(hiddenName(0x3bf)).toEqual({ text: "Greek small letter {letter}", letter: "omicron" });
+    expect(hiddenName(0x585)).toEqual({ text: "Armenian small letter {letter}", letter: "oh" });
+    expect(hiddenName(0xe0041)).toEqual({ text: "Tag character {letter}", letter: "A" });
+    expect(hiddenName(0x1d5d5)).toEqual({ text: "Mathematical {letter}", letter: "B" });
+  });
+
+  it("says which names only the standard knows", () => {
+    expect(hiddenName(0)).toEqual({ text: "Null", rare: true });
+    expect(hiddenName(0x4c0)).toEqual({ text: "Cyrillic letter palochka", rare: true });
+    expect(hiddenName(0xfe0f)).toEqual({ text: "Variation selector-16", rare: true });
+    expect(hiddenName(0x99)).toEqual({ text: "Control 0099", rare: true });
   });
 });

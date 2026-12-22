@@ -9,7 +9,7 @@ import { defaultDiffOptions, type DiffOptions } from "@/lib/text/diff";
 import { defaultLoremOptions, defaultRandomOptions, type LoremOptions, type RandomOptions } from "@/lib/text/generate";
 import { defaultStepOptions, withStep, type Step, type StepOptions, type StepTool } from "@/lib/text/steps";
 import type { ToolSlug } from "@/lib/tools";
-import { deskFlag } from "./desk-wait";
+import { deskFlag, retypeEarly } from "./desk-wait";
 
 /** The options of the tools that report on a text or make one instead of changing it. */
 export interface OtherOptions {
@@ -131,6 +131,7 @@ export function DeskProvider({ children }: { children: ReactNode }) {
     reset({ ...blank, ...saved.state, steps: soundSteps(saved.state.steps) });
     setOpened(saved.opened);
   });
+  useEffect(retypeEarly, []);
   // Undone back to an empty desk: nothing should come back on the next visit either.
   const empty = draft === null;
   useEffect(() => {

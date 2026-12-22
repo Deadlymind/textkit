@@ -3,7 +3,7 @@
 import { useDeferredValue, useMemo } from "react";
 import { markedLength, type MarkKind, type MarkLayer } from "@/components/desk/sheet";
 import { plural, t } from "@/i18n";
-import { hiddenWords } from "@/lib/describe";
+import { hiddenWords, nameOf } from "@/lib/describe";
 import { number } from "@/lib/presentation";
 import { mostMarks } from "@/lib/text/engine";
 import { codePoint, findHidden, type HiddenKind, type HiddenResult } from "@/lib/text/hidden";
@@ -43,7 +43,9 @@ function Found({ result }: { result: HiddenResult | null }) {
           {result.rows.map((row) => (
             <tr key={row.code}>
               <td>
-                <strong>{t(row.name)}</strong>
+                <strong translate={row.name.rare ? "no" : undefined} lang={row.name.rare ? "en" : undefined}>
+                  {nameOf(row.name)}
+                </strong>
                 <span className={s.fine}>
                   <span translate="no">{codePoint(row.code)}</span>, {t(hiddenWords[row.kind])}, {row.lines.length > 1 ? t("lines {list}", { list: row.lines.map((line) => number(line)).join(", ") }) : t("line {n}", { n: number(row.lines[0] ?? 1) })}
                 </span>

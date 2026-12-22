@@ -142,7 +142,7 @@ export function RunFiles({ name, steps, files, onPick, onClear }: {
                       ? t("nothing to change")
                       : outcome.before === outcome.after
                         ? plural(outcome.after, "changed, {count} word as before", "changed, {count} words as before")
-                        : t("{before} words, now {after}", { before: number(outcome.before), after: number(outcome.after) })}
+                        : plural(outcome.before, "{count} word, now {after}", "{count} words, now {after}", { after: number(outcome.after) })}
               </span>
               <Button kind="quiet" icon={Download} bare disabled={!outcome || Boolean(outcome.error)} aria-label={t("Save {file}", { file: file.name })} title={t("Save this file")} onClick={() => save(textBlob(outcome?.output ?? "", file.crlf), file.name)}>
                 {t("Save this file")}

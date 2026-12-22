@@ -16,7 +16,7 @@ export function ReversePanel({ options, onChange }: PanelProps<"reverse">) {
         value={options.by}
         onChange={(by) => onChange({ by })}
         options={[
-          { value: "characters", label: t("All characters"), hint: "abc def → fed cba" },
+          { value: "characters", label: t("All characters"), hint: t("abc def → fed cba") },
           { value: "each-line", label: t("Characters in each line"), hint: t("Lines stay in order") },
           { value: "words", label: t("Word order"), hint: t("one two three → three two one") },
           { value: "lines", label: t("Line order"), hint: t("Last line first") },

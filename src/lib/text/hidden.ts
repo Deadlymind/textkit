@@ -35,7 +35,7 @@ export interface HiddenRow {
   code: number;
   kind: HiddenKind;
   /** The name in the Unicode standard. */
-  name: string;
+  name: CharacterName;
   to: string;
   count: number;
   /** The first few lines it is on, counted from 1. */
@@ -114,36 +114,24 @@ function wellPlaced(text: string, at: number, code: number, kind: HiddenKind): b
   return false;
 }
 
-/** Letters of other alphabets with a Latin twin. Each entry: the letter, its twin, its Unicode name. */
+/** Letters of other alphabets with a Latin twin. Each entry: the letter, its twin, what the letter is called. */
 const TWINS: readonly (readonly [string, string, string])[] = [
-  ["а", "a", "Cyrillic small letter a"], ["е", "e", "Cyrillic small letter ie"], ["о", "o", "Cyrillic small letter o"],
-  ["р", "p", "Cyrillic small letter er"], ["с", "c", "Cyrillic small letter es"], ["у", "y", "Cyrillic small letter u"],
-  ["х", "x", "Cyrillic small letter ha"], ["і", "i", "Cyrillic small letter Byelorussian-Ukrainian i"],
-  ["ј", "j", "Cyrillic small letter je"], ["ѕ", "s", "Cyrillic small letter dze"], ["һ", "h", "Cyrillic small letter shha"],
-  ["ԁ", "d", "Cyrillic small letter Komi de"], ["ԛ", "q", "Cyrillic small letter qa"], ["ԝ", "w", "Cyrillic small letter we"],
-  ["ӏ", "l", "Cyrillic small letter palochka"], ["ѵ", "v", "Cyrillic small letter izhitsa"], ["ё", "ë", "Cyrillic small letter io"],
-  ["ї", "ï", "Cyrillic small letter yi"],
-  ["А", "A", "Cyrillic capital letter a"], ["В", "B", "Cyrillic capital letter ve"], ["Е", "E", "Cyrillic capital letter ie"],
-  ["Ѕ", "S", "Cyrillic capital letter dze"], ["І", "I", "Cyrillic capital letter Byelorussian-Ukrainian i"],
-  ["Ј", "J", "Cyrillic capital letter je"], ["К", "K", "Cyrillic capital letter ka"], ["М", "M", "Cyrillic capital letter em"],
-  ["Н", "H", "Cyrillic capital letter en"], ["О", "O", "Cyrillic capital letter o"], ["Р", "P", "Cyrillic capital letter er"],
-  ["С", "C", "Cyrillic capital letter es"], ["Т", "T", "Cyrillic capital letter te"], ["У", "Y", "Cyrillic capital letter u"],
-  ["Х", "X", "Cyrillic capital letter ha"], ["Ԛ", "Q", "Cyrillic capital letter qa"], ["Ԝ", "W", "Cyrillic capital letter we"],
-  ["Ӏ", "I", "Cyrillic letter palochka"], ["Ё", "Ë", "Cyrillic capital letter io"], ["Ї", "Ï", "Cyrillic capital letter yi"],
-  ["ο", "o", "Greek small letter omicron"], ["ν", "v", "Greek small letter nu"],
-  ["Α", "A", "Greek capital letter alpha"], ["Β", "B", "Greek capital letter beta"], ["Ε", "E", "Greek capital letter epsilon"],
-  ["Ζ", "Z", "Greek capital letter zeta"], ["Η", "H", "Greek capital letter eta"], ["Ι", "I", "Greek capital letter iota"],
-  ["Κ", "K", "Greek capital letter kappa"], ["Μ", "M", "Greek capital letter mu"], ["Ν", "N", "Greek capital letter nu"],
-  ["Ο", "O", "Greek capital letter omicron"], ["Ρ", "P", "Greek capital letter rho"], ["Τ", "T", "Greek capital letter tau"],
-  ["Υ", "Y", "Greek capital letter upsilon"], ["Χ", "X", "Greek capital letter chi"],
-  ["օ", "o", "Armenian small letter oh"], ["ս", "u", "Armenian small letter seh"], ["հ", "h", "Armenian small letter ho"],
+  ["а", "a", "a"], ["е", "e", "ie"], ["о", "o", "o"], ["р", "p", "er"], ["с", "c", "es"], ["у", "y", "u"],
+  ["х", "x", "ha"], ["і", "i", "Byelorussian-Ukrainian i"], ["ј", "j", "je"], ["ѕ", "s", "dze"], ["һ", "h", "shha"], ["ԁ", "d", "Komi de"],
+  ["ԛ", "q", "qa"], ["ԝ", "w", "we"], ["ӏ", "l", "palochka"], ["ѵ", "v", "izhitsa"], ["ё", "ë", "io"], ["ї", "ï", "yi"],
+  ["А", "A", "a"], ["В", "B", "ve"], ["Е", "E", "ie"], ["Ѕ", "S", "dze"], ["І", "I", "Byelorussian-Ukrainian i"], ["Ј", "J", "je"],
+  ["К", "K", "ka"], ["М", "M", "em"], ["Н", "H", "en"], ["О", "O", "o"], ["Р", "P", "er"], ["С", "C", "es"],
+  ["Т", "T", "te"], ["У", "Y", "u"], ["Х", "X", "ha"], ["Ԛ", "Q", "qa"], ["Ԝ", "W", "we"], ["Ӏ", "I", "palochka"],
+  ["Ё", "Ë", "io"], ["Ї", "Ï", "yi"], ["ο", "o", "omicron"], ["ν", "v", "nu"], ["Α", "A", "alpha"], ["Β", "B", "beta"],
+  ["Ε", "E", "epsilon"], ["Ζ", "Z", "zeta"], ["Η", "H", "eta"], ["Ι", "I", "iota"], ["Κ", "K", "kappa"], ["Μ", "M", "mu"],
+  ["Ν", "N", "nu"], ["Ο", "O", "omicron"], ["Ρ", "P", "rho"], ["Τ", "T", "tau"], ["Υ", "Y", "upsilon"], ["Χ", "X", "chi"],
+  ["օ", "o", "oh"], ["ս", "u", "seh"], ["հ", "h", "ho"],
 ];
 const toLatin = new Map(TWINS.map(([letter, twin]) => [letter, twin]));
-const twinNames = new Map(TWINS.map(([letter, , name]) => [letter, name]));
+const letterNames = new Map(TWINS.map(([letter, , called]) => [letter, called]));
 const isCyrillic = (letter: string) => letter >= "\u0400" && letter <= "\u052f";
 /** The other way round, for a Latin letter that slipped into a Russian or Ukrainian word. */
 const toCyrillic = new Map(TWINS.filter(([letter]) => isCyrillic(letter)).map(([letter, twin]) => [twin, letter]));
-const LATIN_NAMES = (letter: string) => `Latin ${letter === letter.toLowerCase() ? "small" : "capital"} letter ${letter.toLowerCase()}`;
 
 const WORD = /[\p{L}\p{M}]+/gu;
 const FOREIGN = /[\u0370-\u058f]/;
@@ -194,6 +182,15 @@ function eachLookAlike(text: string, visit: (at: number, letter: string, to: str
   for (const [at, letter, to] of found) visit(at, letter, to);
 }
 
+/** What the Unicode standard calls a character. A letter in the name stands apart, so that the rest can be said in every language. */
+export interface CharacterName {
+  /** "Zero width space", or with a gap for the letter: "Cyrillic small letter {letter}". */
+  text: string;
+  letter?: string;
+  /** Known only by its English name in the standard, which stays as it is. */
+  rare?: boolean;
+}
+
 const CONTROL_NAMES = (
   "Null|Start of heading|Start of text|End of text|End of transmission|Enquiry|Acknowledge|Alert|Backspace|Character tabulation|" +
   "Line feed|Line tabulation|Form feed|Carriage return|Shift out|Shift in|Data link escape|Device control one|Device control two|" +
@@ -201,46 +198,62 @@ const CONTROL_NAMES = (
   "Substitute|Escape|Information separator four|Information separator three|Information separator two|Information separator one"
 ).split("|");
 
-const NAMES: Record<number, string> = {
-  0x2e: "Full stop", 0x7f: "Delete", 0x85: "Next line", 0xa0: "No-break space", 0xad: "Soft hyphen", 0x34f: "Combining grapheme joiner",
-  0x61c: "Arabic letter mark", 0x115f: "Hangul choseong filler", 0x1160: "Hangul jungseong filler", 0x1680: "Ogham space mark",
-  0x180e: "Mongolian vowel separator", 0x2000: "En quad", 0x2001: "Em quad", 0x2002: "En space", 0x2003: "Em space",
-  0x2004: "Three-per-em space", 0x2005: "Four-per-em space", 0x2006: "Six-per-em space", 0x2007: "Figure space",
-  0x2008: "Punctuation space", 0x2009: "Thin space", 0x200a: "Hair space", 0x200b: "Zero width space",
-  0x200c: "Zero width non-joiner", 0x200d: "Zero width joiner", 0x200e: "Left-to-right mark", 0x200f: "Right-to-left mark",
-  0x2028: "Line separator", 0x2029: "Paragraph separator", 0x202a: "Left-to-right embedding", 0x202b: "Right-to-left embedding",
-  0x202c: "Pop directional formatting", 0x202d: "Left-to-right override", 0x202e: "Right-to-left override",
-  0x202f: "Narrow no-break space", 0x205f: "Medium mathematical space", 0x2060: "Word joiner", 0x2061: "Function application",
-  0x2062: "Invisible times", 0x2063: "Invisible separator", 0x2064: "Invisible plus", 0x2066: "Left-to-right isolate",
-  0x2067: "Right-to-left isolate", 0x2068: "First strong isolate", 0x2069: "Pop directional isolate",
-  0x206a: "Inhibit symmetric swapping", 0x206b: "Activate symmetric swapping", 0x206c: "Inhibit Arabic form shaping",
-  0x206d: "Activate Arabic form shaping", 0x206e: "National digit shapes", 0x206f: "Nominal digit shapes",
-  0x2800: "Braille pattern blank", 0x3000: "Ideographic space", 0x3164: "Hangul filler", 0xfeff: "Zero width no-break space",
-  0xffa0: "Halfwidth Hangul filler", 0xfff9: "Interlinear annotation anchor", 0xfffa: "Interlinear annotation separator",
-  0xfffb: "Interlinear annotation terminator", 0xe0001: "Language tag", 0xe007f: "Cancel tag",
+/** The ones that people meet. */
+const NAMES: Record<number, string | undefined> = {
+  0x2e: "Full stop", 0xa0: "No-break space", 0xad: "Soft hyphen", 0x406: "Cyrillic capital letter Byelorussian-Ukrainian i",
+  0x456: "Cyrillic small letter Byelorussian-Ukrainian i", 0x2002: "En space", 0x2003: "Em space", 0x2007: "Figure space", 0x2009: "Thin space",
+  0x200a: "Hair space", 0x200b: "Zero width space", 0x200c: "Zero width non-joiner", 0x200d: "Zero width joiner", 0x200e: "Left-to-right mark",
+  0x200f: "Right-to-left mark", 0x2028: "Line separator", 0x2029: "Paragraph separator", 0x202a: "Left-to-right embedding",
+  0x202b: "Right-to-left embedding", 0x202c: "Pop directional formatting", 0x202d: "Left-to-right override", 0x202e: "Right-to-left override",
+  0x202f: "Narrow no-break space", 0x2060: "Word joiner", 0x2066: "Left-to-right isolate", 0x2067: "Right-to-left isolate",
+  0x2068: "First strong isolate", 0x2069: "Pop directional isolate", 0x3000: "Ideographic space", 0xfeff: "Zero width no-break space",
+  0xe0020: "Tag space",
 };
+const RARE_NAMES: Record<number, string | undefined> = {
+  0x7f: "Delete", 0x85: "Next line", 0x34f: "Combining grapheme joiner", 0x4c0: "Cyrillic letter palochka", 0x61c: "Arabic letter mark",
+  0x115f: "Hangul choseong filler", 0x1160: "Hangul jungseong filler", 0x1680: "Ogham space mark", 0x180e: "Mongolian vowel separator",
+  0x2000: "En quad", 0x2001: "Em quad", 0x2004: "Three-per-em space", 0x2005: "Four-per-em space", 0x2006: "Six-per-em space",
+  0x2008: "Punctuation space", 0x205f: "Medium mathematical space", 0x2061: "Function application", 0x2062: "Invisible times",
+  0x2063: "Invisible separator", 0x2064: "Invisible plus", 0x206a: "Inhibit symmetric swapping", 0x206b: "Activate symmetric swapping",
+  0x206c: "Inhibit Arabic form shaping", 0x206d: "Activate Arabic form shaping", 0x206e: "National digit shapes", 0x206f: "Nominal digit shapes",
+  0x2800: "Braille pattern blank", 0x3164: "Hangul filler", 0xffa0: "Halfwidth Hangul filler", 0xfff9: "Interlinear annotation anchor",
+  0xfffa: "Interlinear annotation separator", 0xfffb: "Interlinear annotation terminator", 0xe0001: "Language tag", 0xe007f: "Cancel tag",
+};
+/** Up to which code point an alphabet reaches, and how its letters are introduced. */
+const ALPHABETS: readonly (readonly [last: number, small: string, capital?: string])[] = [
+  [0x24f, "Latin small letter {letter}", "Latin capital letter {letter}"],
+  [0x3ff, "Greek small letter {letter}", "Greek capital letter {letter}"],
+  [0x52f, "Cyrillic small letter {letter}", "Cyrillic capital letter {letter}"],
+  [0x58f, "Armenian small letter {letter}"],
+];
 
 const pad = (n: number) => n.toString(16).toUpperCase().padStart(4, "0");
 /** The way code points are written: U+200B. */
 export const codePoint = (code: number): string => `U+${pad(code)}`;
 
-export function hiddenName(code: number): string {
-  if (code < 32) return CONTROL_NAMES[code];
-  if (NAMES[code]) return NAMES[code];
+function nameOfLetter(char: string, called: string): CharacterName {
+  const [, small, capital = small] = ALPHABETS.find(([last]) => char.charCodeAt(0) <= last) ?? ALPHABETS[0];
+  return { text: char === char.toLowerCase() ? small : capital, letter: called };
+}
+
+export function hiddenName(code: number): CharacterName {
+  const rare = code < 32 ? CONTROL_NAMES[code] : RARE_NAMES[code];
+  if (rare) return { text: rare, rare: true };
+  const name = NAMES[code];
+  if (name) return { text: name };
   const char = String.fromCodePoint(code);
-  const twin = twinNames.get(char);
-  if (twin) return twin;
-  if (code >= 0x80 && code <= 0x9f) return `Control ${pad(code)}`;
-  if (code >= 0xfe00 && code <= 0xfe0f) return `Variation selector-${code - 0xfe00 + 1}`;
-  if (code >= 0xe0100 && code <= 0xe01ef) return `Variation selector-${code - 0xe0100 + 17}`;
-  if (code >= 0xe0020 && code <= 0xe007e) return `Tag character ${String.fromCharCode(code - 0xe0000)}`;
-  if (code >= 0xff10 && code <= 0xff19) return `Fullwidth digit ${char.normalize("NFKC")}`;
-  if (code >= 0xff21 && code <= 0xff5a) return `Fullwidth ${LATIN_NAMES(char.normalize("NFKC"))}`;
-  if (code >= 0x24b6 && code <= 0x24e9) return `Circled ${LATIN_NAMES(char.normalize("NFKC"))}`;
-  if (code >= 0x1f130 && code <= 0x1f149) return `Squared ${LATIN_NAMES(char.normalize("NFKC"))}`;
-  if (code >= 0x1d400 && code <= 0x1d7ff) return `Mathematical ${char.normalize("NFKC")}`;
-  if (code < 0x250 && /\p{L}/u.test(char)) return LATIN_NAMES(char);
-  return `Character ${pad(code)}`;
+  const called = letterNames.get(char);
+  if (called) return nameOfLetter(char, called);
+  if (code < 0x250 && /\p{L}/u.test(char)) return nameOfLetter(char, char.toLowerCase());
+  const letter = char.normalize("NFKC");
+  if (code >= 0xe0020 && code <= 0xe007e) return { text: "Tag character {letter}", letter: String.fromCharCode(code - 0xe0000) };
+  if (code >= 0xff10 && code <= 0xff5a) return { text: "Fullwidth {letter}", letter };
+  if (code >= 0x24b6 && code <= 0x24e9) return { text: "Circled {letter}", letter };
+  if (code >= 0x1f130 && code <= 0x1f149) return { text: "Squared {letter}", letter };
+  if (code >= 0x1d400 && code <= 0x1d7ff) return { text: "Mathematical {letter}", letter };
+  if (code >= 0xfe00 && code <= 0xfe0f) return { text: `Variation selector-${code - 0xfe00 + 1}`, rare: true };
+  if (code >= 0xe0100 && code <= 0xe01ef) return { text: `Variation selector-${code - 0xe0100 + 17}`, rare: true };
+  return { text: `${code >= 0x80 && code <= 0x9f ? "Control" : "Character"} ${pad(code)}`, rare: true };
 }
 
 function wanted(text: string, at: number, code: number, kind: HiddenKind, options: HiddenOptions): boolean {

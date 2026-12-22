@@ -122,6 +122,23 @@ for (const size of ["desktop", "phone"] as const) {
   });
 }
 
+test("what is typed before the page is awake is not lost", async ({ page }) => {
+  let wake = () => {};
+  const awake = new Promise<void>((resolve) => {
+    wake = resolve;
+  });
+  await page.route(/\.js(\?|$)/, async (route) => {
+    await awake;
+    await route.continue();
+  });
+  await page.goto("/tools/line-tools/", { waitUntil: "commit" });
+  const text = sheet(page, "Your lines");
+  await text.fill("pear\napple");
+  wake();
+  await expect(page.getByRole("textbox", { name: "Result" })).toHaveValue("apple\npear");
+  await expect(text).toHaveValue("pear\napple");
+});
+
 test("the result stays in sight while the last options are changed", async ({ page }) => {
   await page.goto("/tools/line-tools/");
   await sheet(page, "Your lines").fill("pear\napple\npear\n\nfig");
@@ -491,7 +508,7 @@ test("saved work can be looked up and cleared for good", async ({ page }) => {
   await page.getByRole("button", { name: /^Favourite/ }).click();
   await kept(page);
   await page.goto("/privacy/");
-  await expect(page.getByText("The text on your desk")).toBeVisible();
+  await expect(page.getByText("The text on your desk", { exact: true })).toBeVisible();
   await expect(page.getByText("2 words")).toBeVisible();
   await settle(page);
   await shoot(page, "app-privacy");

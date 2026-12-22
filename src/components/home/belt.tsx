@@ -5,6 +5,7 @@ import { StepWords } from "@/components/desk/chain";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { plural, t } from "@/i18n";
 import { save } from "@/kit";
+import { number } from "@/lib/presentation";
 import { readyRecipes } from "@/lib/ready-recipes";
 import { defaultLineOptions } from "@/lib/text/lines";
 import { runChain, type Step } from "@/lib/text/steps";
@@ -62,7 +63,7 @@ export function Belt() {
                     <span key={`${ran}-${at}`}>{line || " "}</span>
                   ))}
                 </pre>
-                <p>{ran ? <span className="marker">{t("{before} lines, now {after}", { before: before.length, after: after.length })}</span> : plural(before.length, "{count} line", "{count} lines")}</p>
+                <p>{ran ? <span className="marker">{plural(before.length, "{count} line, now {after}", "{count} lines, now {after}", { after: number(after.length) })}</span> : plural(before.length, "{count} line", "{count} lines")}</p>
               </li>
             );
           })}

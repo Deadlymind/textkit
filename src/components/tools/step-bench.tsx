@@ -153,7 +153,15 @@ export function StepBench<T extends StepTool>({ bench, lead, about, layers, text
   const resultPane: PaneSpec = {
     id: "result",
     name: resultName ?? t("Result"),
-    note: slow ? t("Working…") : editing ? [t("after step {n}", { n: place }), said].filter(Boolean).join(", ") : said,
+    note: slow ? (
+      t("Working…")
+    ) : editing ? (
+      <>
+        <span>{said ? `${t("after step {n}", { n: place })},` : t("after step {n}", { n: place })}</span> <span>{said}</span>
+      </>
+    ) : (
+      said
+    ),
     extra: open.length > 1 ? <ViewSwitch views={open} view={view} listName={listName} onView={setView} /> : null,
     body: error ? (
       <p className={s.error} role="alert">

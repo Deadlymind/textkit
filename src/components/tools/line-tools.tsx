@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useReading } from "@/components/desk/use-chain";
-import { t } from "@/i18n";
+import { plural } from "@/i18n";
 import { number } from "@/lib/presentation";
 import { StepBench, useStepBench } from "./step-bench";
 
@@ -18,7 +18,7 @@ export function LineTools() {
       layers={layers}
       textName={t("Your lines")}
       placeholder={t("One item per line. Type, paste, or drop a text file…")}
-      note={result ? t("{before} lines, now {after}", { before: number(result.linesIn), after: number(result.linesOut) }) : ""}
+      note={result ? plural(result.linesIn, "{count} line, now {after}", "{count} lines, now {after}", { after: number(result.linesOut) }) : ""}
     />
   );
 }

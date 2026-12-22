@@ -3,6 +3,7 @@
 import { useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { t } from "@/i18n";
+import { nameOf } from "@/lib/describe";
 import { codePoint, findHidden, hiddenName } from "@/lib/text/hidden";
 import { useLocale } from "@/use-locale";
 import s from "./fakes.module.css";
@@ -64,7 +65,7 @@ export function Fakes() {
                     ? t("address {n}", { n: index + 1 })
                     : index === real
                       ? t("address {n}: real", { n: index + 1 })
-                      : t("address {n}: false, it holds {name}", { n: index + 1, name: t(hiddenName(flaws[index][0].code)) })
+                      : t("address {n}: false, it holds {name}", { n: index + 1, name: nameOf(hiddenName(flaws[index][0].code)) })
                 }`}
                 onClick={() => pick(index)}
                 onPointerMove={(event) => follow(event, index)}
@@ -93,7 +94,7 @@ export function Fakes() {
           </div>
           <figcaption aria-live="polite">
             <strong translate="no">{codePoint(code)}</strong>
-            <span>{t(hiddenName(code))}</span>
+            <span>{nameOf(hiddenName(code))}</span>
           </figcaption>
         </figure>
       </div>

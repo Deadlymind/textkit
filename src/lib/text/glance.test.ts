@@ -37,7 +37,7 @@ describe("glance", () => {
     expect(glance("Bring forks").found).toBeNull();
   });
   it("names the first hidden character", () => {
-    expect(glance("a\u200bb").hidden).toEqual({ name: "Zero width space", total: 1 });
+    expect(glance("a\u200bb").hidden).toEqual({ name: { text: "Zero width space" }, total: 1 });
     expect(facts.hidden).toBeNull();
   });
   it("cuts a long first line between words", () => {

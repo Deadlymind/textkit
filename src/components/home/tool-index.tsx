@@ -8,6 +8,7 @@ import { useChain } from "@/components/desk/use-chain";
 import { useJob } from "@/components/desk/use-job";
 import { plural, t } from "@/i18n";
 import { find } from "@/kit";
+import { nameOf } from "@/lib/describe";
 import { duration, number } from "@/lib/presentation";
 import { toggleFavourite, useShelf } from "@/lib/shelf";
 import type { Job } from "@/lib/text/engine";
@@ -38,7 +39,7 @@ function answerOf(slug: ToolSlug, facts: Glance): string {
       return facts.found.total > 1 ? t("{first} and {n} more", { first: facts.found.first, n: number(facts.found.total - 1) }) : facts.found.first;
     case "hidden-characters":
       if (!facts.hidden) return t("Nothing is hidden");
-      return facts.hidden.total > 1 ? t("{first} and {n} more", { first: t(facts.hidden.name), n: number(facts.hidden.total - 1) }) : t(facts.hidden.name);
+      return facts.hidden.total > 1 ? t("{first} and {n} more", { first: nameOf(facts.hidden.name), n: number(facts.hidden.total - 1) }) : nameOf(facts.hidden.name);
     case "readability":
       return plural(facts.longestSentence, "The longest sentence has {count} word", "The longest sentence has {count} words");
     case "text-transform":

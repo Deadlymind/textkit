@@ -3,7 +3,7 @@ import { number } from "./presentation";
 import { caseList } from "./text/case";
 import type { CleanOptions } from "./text/clean";
 import type { ExtractKind } from "./text/extract";
-import type { HiddenKind } from "./text/hidden";
+import type { CharacterName, HiddenKind } from "./text/hidden";
 import type { LineOptions } from "./text/lines";
 import type { Step } from "./text/steps";
 import type { ReverseBy } from "./text/transform";
@@ -67,6 +67,9 @@ export const hiddenWords: Record<HiddenKind, string> = {
   lookAlikes: "Look-alike letters",
   styled: "Fancy letters",
 };
+
+/** What a character is called. */
+export const nameOf = ({ text, letter = "", rare }: CharacterName): string => (rare ? text : t(text, { letter }));
 
 const some = (words: string[]): string => {
   if (!words.length) return t("nothing switched on");

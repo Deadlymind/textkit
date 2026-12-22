@@ -41,7 +41,7 @@ export const defaultCleanOptions: CleanOptions = {
 export interface CleanResult {
   output: string;
   /** What each step changed, in the order the steps ran. */
-  steps: { id: keyof CleanOptions; label: string; count: number }[];
+  steps: { id: keyof CleanOptions; count: number }[];
 }
 
 const ENTITIES: Record<string, string> = {
@@ -283,33 +283,33 @@ export function cleanText(text: string, options: CleanOptions, language?: string
   const steps: CleanResult["steps"] = [];
   if (cleansNothing(options) || text.length === 0) return { output: text, steps };
   let out = text.replace(/\r\n?/g, "\n");
-  const record = (id: keyof CleanOptions, label: string, count: number) => steps.push({ id, label, count });
+  const record = (id: keyof CleanOptions, count: number) => steps.push({ id, count });
 
   if (options.stripHtml) {
     const r = stripHtml(out);
     out = r.text;
-    record("stripHtml", "HTML tags removed", r.tags);
+    record("stripHtml", r.tags);
   }
   if (options.removeInvisible) {
     const r = removeInvisible(out);
     out = r.text;
-    record("removeInvisible", "Hidden characters fixed", r.count);
+    record("removeInvisible", r.count);
   }
   // The language of the text itself decides about quotes and doubled words; the page's is only a fallback.
   const own = options.quotes === "curly" || options.doubledWords || options.punctuationSpaces ? (guessLanguage(out) ?? language ?? "en") : "en";
   if (options.quotes === "straight") {
     const r = normalizeQuotes(out);
     out = r.text;
-    record("quotes", "Quotes straightened", r.count);
+    record("quotes", r.count);
   } else if (options.quotes === "curly") {
     const r = curlQuotes(out, own);
     out = r.text;
-    record("quotes", "Quotes curled", r.count);
+    record("quotes", r.count);
   }
   if (options.normalizeDashes) {
     const r = normalizeDashes(out);
     out = r.text;
-    record("normalizeDashes", "Dashes and ellipses replaced", r.count);
+    record("normalizeDashes", r.count);
   }
   if (options.removeAccents) {
     const before = out;
@@ -321,17 +321,17 @@ export function cleanText(text: string, options: CleanOptions, language?: string
       const letters = before.match(/[ßẞæÆœŒøØđĐłŁþÞðÐıħĦ]/g)?.length ?? 0;
       changed = marks + letters;
     }
-    record("removeAccents", "Accents removed", changed);
+    record("removeAccents", changed);
   }
   if (options.stripEmoji) {
     const r = stripEmoji(out);
     out = r.text;
-    record("stripEmoji", "Emoji removed", r.count);
+    record("stripEmoji", r.count);
   }
   if (options.lineBreaks === "unwrap") {
     const r = unwrapLines(out);
     out = r.text;
-    record("lineBreaks", "Wrapped lines rejoined", r.count);
+    record("lineBreaks", r.count);
   } else if (options.lineBreaks === "remove") {
     let count = 0;
     out = out
@@ -340,17 +340,17 @@ export function cleanText(text: string, options: CleanOptions, language?: string
         return " ";
       })
       .trim();
-    record("lineBreaks", "Line breaks removed", count);
+    record("lineBreaks", count);
   }
   if (options.doubledWords) {
     const places = findDoubledWords(out, own);
     out = cutOut(out, places);
-    record("doubledWords", "Doubled words removed", places.length);
+    record("doubledWords", places.length);
   }
   if (options.punctuationSpaces) {
     const places = findPunctuationSpaces(out, own);
     out = cutOut(out, places);
-    record("punctuationSpaces", "Gaps before punctuation closed", places.length);
+    record("punctuationSpaces", places.length);
   }
   if (options.collapseSpaces) {
     let count = 0;
@@ -359,7 +359,7 @@ export function cleanText(text: string, options: CleanOptions, language?: string
       count += 1;
       return " ";
     });
-    record("collapseSpaces", "Runs of spaces collapsed", count);
+    record("collapseSpaces", count);
   }
   if (options.trimLines) {
     let count = 0;
@@ -367,7 +367,7 @@ export function cleanText(text: string, options: CleanOptions, language?: string
       count += 1;
       return "";
     });
-    record("trimLines", "Line ends trimmed", count);
+    record("trimLines", count);
   }
   if (options.collapseBlankLines) {
     let count = 0;
@@ -376,7 +376,7 @@ export function cleanText(text: string, options: CleanOptions, language?: string
       count += 1;
       return "\n\n";
     });
-    record("collapseBlankLines", "Blank-line gaps reduced", count);
+    record("collapseBlankLines", count);
   }
   return { output: out, steps };
 }

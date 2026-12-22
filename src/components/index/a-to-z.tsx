@@ -38,11 +38,14 @@ function inOrder(language: string): Letter[] {
   return letters;
 }
 
+/** They are called what they look like, in every language. */
+const spelledOut = new Set(["camelCase", "PascalCase", "snake_case", "kebab-case", "CONSTANT_CASE"]);
+
 function Line({ entry, onOpen }: { entry: Entry; onOpen: () => void }) {
   return (
     <li data-main={entry.main || undefined}>
       <Link href={entry.href} onClick={onOpen}>
-        <span>{t(entry.words)}</span> <small>{entry.main ? t(entry.tool.summary) : t(entry.tool.name)}</small>
+        <span translate={spelledOut.has(entry.words) ? "no" : undefined}>{t(entry.words)}</span> <small>{entry.main ? t(entry.tool.summary) : t(entry.tool.name)}</small>
       </Link>
     </li>
   );

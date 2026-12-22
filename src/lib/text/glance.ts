@@ -4,7 +4,7 @@ import { defaultDiffOptions, diffTexts } from "./diff";
 import { findAll } from "./extract";
 import { readText } from "./findings";
 import { defaultSlugOptions, slugify } from "./generate";
-import { findHidden, hiddenName, removeInvisible } from "./hidden";
+import { findHidden, hiddenName, removeInvisible, type CharacterName } from "./hidden";
 import { guessLanguage } from "./language";
 import { sentenceSpans } from "./sentences";
 import { countGraphemes, splitGraphemes } from "./segment";
@@ -26,7 +26,7 @@ export interface Glance {
   linesToChange: number;
   /** Addresses, else links, else numbers. */
   found: { kind: "emails" | "urls" | "numbers"; first: string; total: number } | null;
-  hidden: { name: string; total: number } | null;
+  hidden: { name: CharacterName; total: number } | null;
   longestSentence: number;
   /** The first line that says something, in three of its possible shapes. */
   title: string;
