@@ -37,23 +37,28 @@ export function Rhythm() {
     if (desk.state.text === null) desk.takeMinutes();
     desk.edit(null);
   };
-  if (!bar) return null;
   return (
     <section className={`${s.rhythm} wrap`} aria-labelledby="rhythm-title" data-desk-part="">
       <div className={s.head}>
         <h2 id="rhythm-title">{t("Every sentence is a bar.")}</h2>
         <p>{t("Bars of one height sound dull, and a tower is a sentence that people start twice. These are the sentences on your sheet.")}</p>
       </div>
-      <SentenceBars className={s.bars} bars={bars} at={at} limit={LONG} hover onPick={setChosen} />
-      <div className={s.said} aria-live="polite">
-        <p className={s.words}>{plural(bar.words, "{count} word", "{count} words")}</p>
-        <blockquote data-user-content="" dir="auto">
-          {sentence && of ? of.text.slice(sentence.from, sentence.to).replace(/\s+/g, " ").trim() : ""}
-        </blockquote>
-        <ButtonLink href="/tools/readability/" onClick={take}>
-          {t("Check how it reads")}
-        </ButtonLink>
-      </div>
+      {bar ? (
+        <>
+          <SentenceBars className={s.bars} bars={bars} at={at} limit={LONG} hover onPick={setChosen} />
+          <div className={s.said} aria-live="polite">
+            <p className={s.words}>{plural(bar.words, "{count} word", "{count} words")}</p>
+            <blockquote data-user-content="" dir="auto">
+              {sentence && of ? of.text.slice(sentence.from, sentence.to).replace(/\s+/g, " ").trim() : ""}
+            </blockquote>
+            <ButtonLink href="/tools/readability/" onClick={take}>
+              {t("Check how it reads")}
+            </ButtonLink>
+          </div>
+        </>
+      ) : (
+        <p className={s.none}>{t("Put a text on the sheet, and each of its sentences becomes a bar.")}</p>
+      )}
     </section>
   );
 }

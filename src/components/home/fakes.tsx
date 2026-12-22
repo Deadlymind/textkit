@@ -28,7 +28,9 @@ export function Fakes() {
     setGlass({ row: wrong, at: flaws[wrong][0].at });
   };
   const follow = (event: PointerEvent<HTMLButtonElement>, row: number) => {
-    const at = event.target instanceof HTMLElement ? Number(event.target.dataset.at ?? Number.NaN) : Number.NaN;
+    // The events of a finger all belong to the letter it touched first: ask what is under it now.
+    const under = event.pointerType === "mouse" ? event.target : document.elementFromPoint(event.clientX, event.clientY);
+    const at = under instanceof HTMLElement && event.currentTarget.contains(under) ? Number(under.dataset.at ?? Number.NaN) : Number.NaN;
     if (Number.isInteger(at) && (at !== glass.at || row !== glass.row)) setGlass({ row, at });
   };
   const step = (event: KeyboardEvent, row: number) => {

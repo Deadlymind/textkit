@@ -10,7 +10,7 @@ export interface CountOptions {
   speakingWpm: number;
   /** Phrase length for the keyword table. */
   keywordSize: 1 | 2 | 3;
-  /** Leave out common English words such as "the" and "and". */
+  /** Leave out the common words of the language the text is in, such as "the" and "and". */
   excludeStopWords: boolean;
   /** Shortest word to list. */
   minWordLength: number;

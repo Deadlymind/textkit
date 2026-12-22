@@ -27,7 +27,7 @@ The front page finds doubled lines and words, double spaces, mixed quotes, hidde
 - **Chains.** The result of one tool is the text of the next. The steps stand above the sheets and can be opened, moved, switched off or taken out; everything after them is worked out anew. Undo and redo cover all of it.
 - **Recipes.** A chain with a name runs on a new text or on up to 300 files at once, which come back as a ZIP. Recipes are shared as small files.
 - **Files.** Text files up to 25 MB, in UTF-8, UTF-16 or an old Windows encoding. Windows line breaks are given back on saving.
-- **Twenty languages**, light and dark, a command palette (Ctrl K) and shortcuts for everything (press `?`).
+- **Twenty languages**, light and dark, a command palette (Ctrl K) and keyboard shortcuts (press `?` to see them).
 
 ## Privacy
 

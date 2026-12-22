@@ -52,6 +52,8 @@ interface TextSheetProps {
   name?: string;
   text: string;
   onType?: (text: string) => void;
+  /** Another text altogether, pasted over one that is too long to type into. */
+  onReplace?: (text: string) => void;
   layers?: readonly MarkLayer[];
   lit?: MarkKind | null;
   placeholder?: string;

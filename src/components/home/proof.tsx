@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Chain } from "@/components/desk/chain";
 import { useBase, useDesk } from "@/components/desk/desk";
 import { answer } from "@/components/desk/engine-client";
-import { copyText, editableLength, exportName, pasteText, readTextFile, sayOpened, shownLength, textBlob, textFiles } from "@/components/desk/files";
+import { copyText, editableLength, exportName, pasteText, pickByKey, readTextFile, sayOpened, shownLength, textBlob, textFiles } from "@/components/desk/files";
 import { SaveRecipe } from "@/components/desk/save-recipe";
 import { Sheet, showPlace, type MarkKind } from "@/components/desk/sheet";
 import { useChain, useReading } from "@/components/desk/use-chain";
@@ -14,6 +14,7 @@ import { useJob } from "@/components/desk/use-job";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { plural, t } from "@/i18n";
 import { save, useCommands, useIntake } from "@/kit";
+import { calm, glide } from "@/lib/motion";
 import { noteOn } from "@/lib/notes";
 import { duration, number } from "@/lib/presentation";
 import { newId } from "@/lib/shelf";
@@ -26,7 +27,6 @@ import { Leaders } from "./leaders";
 import s from "./proof.module.css";
 import { Ticker } from "./ticker";
 
-const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const WIPE = 330;
 
 type CountJob = Extract<Job, { tool: "count" }>;
@@ -92,7 +92,7 @@ export function Proof() {
     }, 50);
 
   const settle = (finding: Finding, fix: Fix = finding.fix) => {
-    field.current?.closest("[data-sheet]")?.querySelector(`[data-kinds~="${finding.kind}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    field.current?.closest("[data-sheet]")?.querySelector(`[data-kinds~="${finding.kind}"]`)?.scrollIntoView({ block: "nearest", behavior: glide() });
     setLit(null);
     wipe([finding.kind], () => {
       desk.add(fix, base, language);
@@ -154,7 +154,7 @@ export function Proof() {
   useCommands([
     // While the marks are still being wiped out, undo means: leave them.
     { id: "stop", title: "", keys: "mod+z", run: () => stop(), when: leaving !== null, onlyKeys: true },
-    { id: "open", title: t("Open a text file"), group: t("Text"), keys: "mod+o", run: pick },
+    { id: "open", title: t("Open a text file"), group: t("Text"), keys: "mod+o", run: () => pickByKey(pick) },
     { id: "save", title: t("Download the text"), group: t("Text"), keys: "mod+s", run: download, when: text !== "" },
     { id: "fix", title: t("Fix everything"), group: t("Edit"), keys: "mod+enter", run: () => void settleAll(), when: wrong.length > 0 },
     { id: "new", title: t("Clear the sheet"), group: t("Edit"), run: () => put("") },
@@ -213,6 +213,7 @@ export function Proof() {
                 desk.type(typed, steps.length);
               }
         }
+        onReplace={put}
         layers={layers}
         lit={lit}
         leaving={leaving}

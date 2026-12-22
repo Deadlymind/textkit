@@ -16,7 +16,8 @@ import { ThemeButton } from "./theme-button";
 export function Header() {
   useLocale();
   const path = usePathname();
-  const here = (href: string) => (path === href ? ("page" as const) : href === "/tools/" && path.startsWith(href) ? ("true" as const) : undefined);
+  // On the page of a tool its own tab says where you are.
+  const here = (href: string) => (path === href ? "page" : undefined);
   return (
     <header className={`${s.header} wrap`}>
       <Link href="/" className={s.brand} aria-current={path === "/" ? "page" : undefined}>

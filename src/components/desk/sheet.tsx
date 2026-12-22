@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { glide } from "@/lib/motion";
 import type { FindingKind } from "@/lib/text/findings";
 import { flatten, type Layer, type Piece } from "@/lib/text/marks";
 import s from "./sheet.module.css";
@@ -54,12 +55,14 @@ const nothing: readonly MarkLayer[] = [];
  * A text box that can carry highlighter marks. The visible words are drawn by a layer of their own
  * that lies exactly under the box: the box has the caret, the selection and the keyboard.
  */
-export function Sheet({ label, text, onType, layers = nothing, lit = null, leaving = null, entrance, placeholder, even, className = "", field, children }: {
+export function Sheet({ label, text, onType, onReplace, layers = nothing, lit = null, leaving = null, entrance, placeholder, even, className = "", field, children }: {
   /** Names the box for people who do not see it, already translated. */
   label: string;
   text: string;
   /** Without it the sheet can be read, selected and copied, not changed. */
   onType?: (text: string) => void;
+  /** For a text too long to type into: what is pasted takes the place of all of it. */
+  onReplace?: (text: string) => void;
   layers?: readonly MarkLayer[];
   lit?: MarkKind | null;
   leaving?: ReadonlySet<MarkKind> | null;
@@ -96,6 +99,16 @@ export function Sheet({ label, text, onType, layers = nothing, lit = null, leavi
           autoCapitalize="off"
           autoCorrect="off"
           onChange={onType ? (event) => onType(event.target.value) : undefined}
+          onPaste={
+            onType || !onReplace
+              ? undefined
+              : (event) => {
+                  const pasted = event.clipboardData.getData("text/plain");
+                  if (!pasted) return;
+                  event.preventDefault();
+                  onReplace(pasted);
+                }
+          }
         />
       </div>
       {children}
@@ -124,9 +137,9 @@ export function showPlace(field: HTMLTextAreaElement | null, from: number, to: n
       range.setEnd(node, Math.min(length, left + Math.max(1, to - from)));
       const place = range.getBoundingClientRect();
       const box = scroll.getBoundingClientRect();
-      if (place.top < box.top + 24 || place.bottom > box.bottom - 24) scroll.scrollBy({ top: place.top - box.top - box.height / 3, behavior: "smooth" });
+      if (place.top < box.top + 24 || place.bottom > box.bottom - 24) scroll.scrollBy({ top: place.top - box.top - box.height / 3, behavior: glide() });
       const visible = window.innerHeight;
-      if (place.top < 80 || place.bottom > visible - 90) window.scrollBy({ top: place.top - visible / 2, behavior: "smooth" });
+      if (place.top < 80 || place.bottom > visible - 90) window.scrollBy({ top: place.top - visible / 2, behavior: glide() });
       return;
     }
     left -= length;

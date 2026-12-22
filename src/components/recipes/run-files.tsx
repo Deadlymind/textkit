@@ -1,7 +1,7 @@
 "use client";
 
 import { Download, FileText, FolderOpen, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { answer } from "@/components/desk/engine-client";
 import { textBlob, type TextFile } from "@/components/desk/files";
 import { Button } from "@/components/ui/button";
@@ -24,8 +24,10 @@ export interface Pile {
 }
 
 interface Outcome {
-  /** The steps that led to it: another recipe makes it stale. */
+  /** What led to it: another recipe, or a sample in another language, makes it stale. */
   steps: readonly Step[];
+  text: string;
+  language: string;
   output: string;
   before: number;
   after: number;
@@ -66,6 +68,8 @@ export function RunFiles({ name, steps, files, onPick, onClear }: {
   const [outcomes, setOutcomes] = useState<ReadonlyMap<string, Outcome>>(new Map());
   const [packing, setPacking] = useState(false);
 
+  const fits = useCallback((outcome: Outcome | undefined, file: Pile) => (outcome?.steps === steps && outcome.text === file.text && outcome.language === language ? outcome : undefined), [steps, language]);
+
   // One file after the other, and only those that have not been through these very steps.
   const known = useRef(new Map<string, Outcome>());
   useEffect(() => {
@@ -73,12 +77,12 @@ export function RunFiles({ name, steps, files, onPick, onClear }: {
     for (const id of [...known.current.keys()]) if (!pile.some((file) => file.id === id)) known.current.delete(id);
     const run = async () => {
       for (const file of pile) {
-        if (known.current.get(file.id)?.steps === steps) continue;
+        if (fits(known.current.get(file.id), file)) continue;
         const reply = await answer("recipe-files", { tool: "chain", text: file.text, steps, language });
         if (!active) return;
         const output = reply.ok ? reply.result.output : "";
         const error = reply.ok ? reply.result.stages.find((stage) => stage.error)?.error : reply.error;
-        known.current.set(file.id, { steps, output, before: countWords(file.text), after: countWords(output), error });
+        known.current.set(file.id, { steps, text: file.text, language, output, before: countWords(file.text), after: countWords(output), error });
         setOutcomes(new Map(known.current));
         await pause();
         if (!active) return;
@@ -88,12 +92,9 @@ export function RunFiles({ name, steps, files, onPick, onClear }: {
     return () => {
       active = false;
     };
-  }, [pile, steps, language]);
+  }, [pile, steps, language, fits]);
 
-  const outcomeOf = (file: Pile) => {
-    const outcome = outcomes.get(file.id);
-    return outcome?.steps === steps ? outcome : undefined;
-  };
+  const outcomeOf = (file: Pile) => fits(outcomes.get(file.id), file);
   const done = pile.filter((file) => outcomeOf(file));
   const good = done.filter((file) => !outcomeOf(file)?.error);
   const ready = done.length === pile.length && good.length > 0 && !packing;

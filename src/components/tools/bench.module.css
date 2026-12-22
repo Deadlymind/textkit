@@ -131,6 +131,12 @@
     display: none;
   }
 }
+/* A third line in the head would push this sheet lower than the one beside it. */
+@container pane (max-width: 24rem) {
+  .head:has(.extra button:nth-child(3)) .note {
+    display: none;
+  }
+}
 .options {
   grid-area: options;
   min-width: 0;
@@ -257,6 +263,12 @@
   }
   .toggle > span {
     padding-top: 0.12em;
+  }
+  @supports (text-box: trim-both cap alphabetic) {
+    .toggle > span {
+      padding-top: 0;
+      text-box: trim-both cap alphabetic;
+    }
   }
   .toggle[aria-expanded="true"] {
     border-color: var(--violet);

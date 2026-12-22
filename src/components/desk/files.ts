@@ -18,6 +18,16 @@ export interface TextFile {
   encoding?: string;
 }
 
+/**
+ * Open the file window from a shortcut. Browsers do that only shortly after a click or a letter that
+ * was typed, and do not count their own shortcuts: then a button takes over instead of silence.
+ */
+export function pickByKey(pick: () => void): void {
+  if (navigator.userActivation && !navigator.userActivation.isActive) {
+    toast(t("Your browser opens files only after a click."), { id: "pick", action: { label: t("Open file"), onClick: pick } });
+  } else pick();
+}
+
 /** Read a file as text, or say why that does not work. */
 export async function readTextFile(file: File, language: string): Promise<TextFile | null> {
   if (file.size > largest) {

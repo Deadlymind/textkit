@@ -3,7 +3,7 @@
 import { ClipboardPaste, Eraser, FolderOpen, Shapes } from "lucide-react";
 import { useCallback, type ReactNode } from "react";
 import { useDesk } from "@/components/desk/desk";
-import { pasteText, readTextFile, sayOpened, textFiles } from "@/components/desk/files";
+import { pasteText, pickByKey, readTextFile, sayOpened, textFiles } from "@/components/desk/files";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 import { toast, useCommands, useIntake } from "@/kit";
@@ -13,7 +13,7 @@ import { useLocale } from "@/use-locale";
  * The ways a text gets on the sheet, for a whole page: paste, open, drop, share, clear, sample.
  * A page has one of these. `field` is the hidden file field and goes anywhere on it.
  */
-export function useTextIntake(enabled = true): { strip: ReactNode; field: ReactNode } {
+export function useTextIntake(enabled = true): { strip: ReactNode; field: ReactNode; put: (text: string) => void } {
   const language = useLocale();
   const desk = useDesk();
   const { steps } = desk.state;
@@ -41,12 +41,13 @@ export function useTextIntake(enabled = true): { strip: ReactNode; field: ReactN
     },
   });
   useCommands([
-    { id: "open", title: t("Open a text file"), group: t("Text"), keys: "mod+o", run: pick, when: enabled },
+    { id: "open", title: t("Open a text file"), group: t("Text"), keys: "mod+o", run: () => pickByKey(pick), when: enabled },
     { id: "clear", title: t("Clear the sheet"), group: t("Text"), run: () => desk.put(""), when: enabled },
     { id: "sample", title: t("Load the sample"), group: t("Text"), run: desk.startOver, when: enabled },
   ]);
   return {
     field,
+    put,
     strip: (
       <>
         <Button kind="quiet" icon={ClipboardPaste} onClick={() => void paste()}>

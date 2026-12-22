@@ -71,6 +71,9 @@
   line-height: 1.15;
 }
 
+.scale {
+  container: scale / inline-size;
+}
 .scale p {
   line-height: 1.35;
 }
@@ -79,7 +82,8 @@
 }
 .scale ol {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(min-content, 1fr));
+  overflow-x: clip;
   margin-top: 0.5rem;
   border-top: 2px solid var(--edge);
 }
@@ -88,7 +92,6 @@
   font-size: 0.8438rem;
   line-height: 1.25;
   color: var(--muted);
-  overflow-wrap: anywhere;
 }
 .scale li + li {
   padding-inline-start: 0.35rem;
@@ -105,6 +108,23 @@
   inset-inline: 0;
   height: 8px;
   background: var(--violet);
+}
+/* Without room for five words only the one that counts is there. */
+@container scale (max-width: 26rem) {
+  .scale ol {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .scale li {
+    min-height: 1.6rem;
+    white-space: nowrap;
+  }
+  .scale li:not([data-here]) > span {
+    display: none;
+  }
+  .scale li[data-here]:nth-child(n + 4) {
+    display: flex;
+    justify-content: end;
+  }
 }
 .scale small {
   display: block;

@@ -167,7 +167,7 @@ const sizeNames: Record<(typeof sizes)[number], string> = { "1": "1 word", "2": 
 export function Counter() {
   const work = useWorkingText("word-counter");
   const { desk, text, base, stages, folded } = work;
-  const { strip, field } = useTextIntake();
+  const { strip, field, put } = useTextIntake();
   const { optionsOf } = desk;
   const options = useMemo(() => optionsOf("count"), [optionsOf]);
   const set = (change: Partial<CountOptions>) => desk.setOptions("count", change);
@@ -181,7 +181,7 @@ export function Counter() {
       {field}
       <PathBar base={base} stages={stages} />
       <Bench
-        sheets={[textPane({ note: work.sample ? t("a sample, paste your own over it") : undefined, text, onType: (typed) => desk.type(typed, folded), strip })]}
+        sheets={[textPane({ note: work.sample ? t("a sample, paste your own over it") : undefined, text, onType: (typed) => desk.type(typed, folded), onReplace: put, strip })]}
         result={{
           id: "result",
           name: t("Counts"),

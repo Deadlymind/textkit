@@ -9,7 +9,7 @@
   border-block: 1.5px solid var(--pad);
 }
 .bar > ol {
-  flex: 1 1 24rem;
+  flex: 1 1 17rem;
   min-width: 0;
 }
 .bar .live {

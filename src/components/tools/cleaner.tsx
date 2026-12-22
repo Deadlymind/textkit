@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useReading } from "@/components/desk/use-chain";
 import { t } from "@/i18n";
-import { cleansNothing, type CleanOptions } from "@/lib/text/clean";
+import { cleansNothing, defaultCleanOptions, type CleanOptions } from "@/lib/text/clean";
 import type { FindingKind } from "@/lib/text/findings";
 import { StepBench, useStepBench } from "./step-bench";
 
@@ -20,8 +20,11 @@ const marksOf = (o: CleanOptions): Partial<Record<FindingKind, boolean>> => ({
   lineEnds: o.trimLines,
 });
 
+/** What the sample needs. A text of one's own starts with the careful options. */
+const thorough: CleanOptions = { ...defaultCleanOptions, stripHtml: true, lineBreaks: "unwrap", collapseBlankLines: true };
+
 export function Cleaner() {
-  const bench = useStepBench("text-cleaner", "clean");
+  const bench = useStepBench("text-cleaner", "clean", thorough);
   const { findings } = useReading("cleaner-marks", bench.text);
   const layers = useMemo(() => {
     const shown = marksOf(bench.options);

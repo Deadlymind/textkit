@@ -86,7 +86,12 @@ for (const size of ["desktop", "phone"] as const) {
       if (size === "phone") await page.getByRole("button", { name: "Result", exact: true }).click();
       const result = page.getByRole("textbox", { name: "Result" });
       await expect(result).toHaveValue("apple\nfig\npear");
-      if (size === "phone") await page.getByRole("button", { name: "Options", exact: true }).click();
+      if (size === "phone") {
+        await page.getByRole("button", { name: "Options", exact: true }).click();
+        // The result moves up, so that it can be watched above the options.
+        await expect(result).toBeInViewport();
+        await expect.poll(async () => (await result.boundingBox())?.y ?? 999).toBeLessThan(150);
+      }
       await page.getByRole("combobox", { name: "Sort" }).selectOption({ label: "Z → A" });
       await expect(result).toHaveValue("pear\nfig\napple");
       await settle(page);
@@ -214,8 +219,8 @@ test("a recipe is saved, run on many files, shared, deleted and brought back", a
   await shoot(page, "app-recipe-files");
   const zip = await saved(page, () => all.click());
   expect(zip.name).toBe("Guest list.zip");
-  // Windows line breaks come back, and two files of one name both arrive.
-  expect(unzip(zip.bytes)).toEqual({ "one.txt": "y\r\nz", "two.txt": "Art\nÖl", "two (2).txt": "same name" });
+  // Windows line breaks come back, also the last one, and two files of one name both arrive.
+  expect(unzip(zip.bytes)).toEqual({ "one.txt": "y\r\nz\r\n", "two.txt": "Art\nÖl", "two (2).txt": "same name" });
 
   const shared = await saved(page, () => page.getByRole("button", { name: "Share as a file" }).click());
   expect(shared.name).toBe("Guest list.textkit.json");
@@ -254,6 +259,33 @@ test("a recipe is written from nothing, step by step, with undo", async ({ page 
   await expect(page.getByRole("textbox", { name: "Result" })).toHaveValue("Pie of the week");
   await page.getByRole("textbox", { name: "Your text" }).press("Control+z");
   await expect(page.getByRole("textbox", { name: "Result" })).toHaveValue("pie_of_the_week");
+});
+
+test("two tabs leave each other's recipes alone", async ({ page, context }) => {
+  const problems = watch(page);
+  // An address can name one of the ready recipes, or be broken.
+  await page.goto("/recipes/#ready-code");
+  await expect(page.getByRole("heading", { level: 2, name: "Safe for code" })).toBeVisible();
+  const second = await context.newPage();
+  const elsewhere = watch(second);
+  await second.goto("/recipes/#%");
+  await expect(second.getByRole("heading", { level: 2, name: "Pasted from a PDF" })).toBeVisible();
+
+  // What one tab saves appears in the other one.
+  await page.getByRole("button", { name: "Make a copy to change" }).click();
+  await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Safe for code 2");
+  await expect(second.getByRole("button", { name: "Safe for code 2" })).toBeVisible();
+  await second.getByRole("button", { name: "New recipe" }).click();
+  await expect(page.getByRole("button", { name: "New recipe", exact: true })).toHaveCount(2);
+  // The recipe that is open stays open, and a tool opened over there takes nothing away.
+  await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Safe for code 2");
+  await second.goto("/tools/text-cleaner/");
+  await second.getByRole("button", { name: /^Favourite/ }).click();
+  await kept(second);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Safe for code 2" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "New recipe", exact: true })).toHaveCount(2);
+  expect([...problems, ...elsewhere]).toEqual([]);
 });
 
 test("hidden characters are named and taken out", async ({ page }) => {
@@ -305,7 +337,7 @@ test("the counter, the readability checker and the generators answer", async ({ 
 
 test("wrong files, broken patterns and empty sheets explain themselves", async ({ page }) => {
   await page.goto("/tools/text-cleaner/");
-  await settle(page);
+  await sheet(page, "Messy text").click();
   const chooser = page.waitForEvent("filechooser");
   await page.keyboard.press("Control+o");
   await (await chooser).setFiles(file("holiday.txt", Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 1, 0, 2, 0, 0, 7, 0, 0])));
@@ -322,6 +354,20 @@ test("wrong files, broken patterns and empty sheets explain themselves", async (
   await expect(page.getByText(/Pattern error/)).toBeVisible();
   await settle(page);
   await shoot(page, "app-pattern-error");
+});
+
+test("the shortcut for files also leads somewhere before the first click", async ({ page }) => {
+  await page.goto("/");
+  await settle(page);
+  // Browsers do not open their file window on a shortcut alone: then a button appears that does.
+  await page.keyboard.press("Control+o");
+  const message = page.locator(".k-toast");
+  await expect(message).toContainText("Your browser opens files only after a click.");
+  const chooser = page.waitForEvent("filechooser");
+  await message.getByRole("button", { name: "Open file" }).click();
+  await (await chooser).setFiles(file("letter.txt", "Dear  oven,"));
+  await expect(sheet(page)).toHaveValue("Dear  oven,");
+  await expect(page.locator("[data-note]")).toHaveCount(1);
 });
 
 test("a pattern that never ends is stopped, and the page stays awake", async ({ page }) => {
@@ -347,6 +393,12 @@ test("a text of more than a million characters is worked on in the background", 
   expect(text.length).toBe(long.length - 26_000);
   expect(text).not.toContain("  ");
   await shoot(page, "app-long-text");
+  // It cannot be typed into, but another text can be pasted over it.
+  await page.evaluate(() => navigator.clipboard.writeText("short  now"));
+  await sheet(page, "Messy text").focus();
+  await page.keyboard.press("Control+v");
+  await expect(sheet(page, "Messy text")).toHaveValue("short  now");
+  await expect(page.getByRole("textbox", { name: "Clean text" })).toHaveValue("short now");
 });
 
 test("the index finds a feature and opens its tool ready to use", async ({ page }) => {

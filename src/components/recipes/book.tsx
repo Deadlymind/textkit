@@ -2,13 +2,13 @@
 
 import { Copy, FileDown, FileUp, Plus, Redo2, Trash2, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { readTextFile, textFiles } from "@/components/desk/files";
+import { pickByKey, readTextFile, textFiles } from "@/components/desk/files";
 import { Button } from "@/components/ui/button";
 import { TextBox } from "@/components/ui/fields";
 import { plural, t } from "@/i18n";
 import { fileName, save, toast, useCommands, useHistory, useIntake } from "@/kit";
 import { readyRecipes } from "@/lib/ready-recipes";
-import { changeShelf, newId, useShelf, useShelfReady } from "@/lib/shelf";
+import { changeShelf, newId, useForeignTurns, useShelf, useShelfReady } from "@/lib/shelf";
 import { readRecipe, recipeEnding, writeRecipe, type Recipe, type RecipeProblem } from "@/lib/text/recipe";
 import type { Step } from "@/lib/text/steps";
 import { homeOfStep, type ToolSlug } from "@/lib/tools";
@@ -25,23 +25,34 @@ const problems: Record<RecipeProblem, string> = {
   empty: "There are no steps in it.",
 };
 
-/** "One tidy list" becomes "One tidy list 2" when that name is taken. */
-function freeName(name: string, taken: readonly Recipe[]): string {
-  const used = new Set(taken.map((recipe) => recipe.name.trim().toLowerCase()));
+/** "One tidy list" becomes "One tidy list 2" when that name is taken, also by one of the ready recipes. */
+function freeName(name: string, own: readonly Recipe[]): string {
+  const used = new Set([...own.map((recipe) => recipe.name), ...readyRecipes.map((recipe) => t(recipe.name))].map((one) => one.trim().toLowerCase()));
   let free = name;
   for (let n = 2; used.has(free.toLowerCase()); n++) free = `${name} ${n}`;
   return free;
 }
 
 const copySteps = (steps: readonly Step[]): Step[] => steps.map((step) => ({ ...step, id: newId() }));
-const asked = () => (typeof window === "undefined" ? "" : decodeURIComponent(window.location.hash.slice(1)));
 
-/** All recipes as a box of cards, with one of them pulled out. */
-function Book({ stored }: { stored: readonly Recipe[] }) {
+/** The recipe that the address names, if any. */
+function asked(): string {
+  try {
+    return decodeURIComponent(window.location.hash.slice(1));
+  } catch {
+    // Somebody typed it, and it is broken.
+    return "";
+  }
+}
+
+/** All recipes as a box of cards, with one of them pulled out. The address decides which once the `stored` ones are `known`. */
+function Book({ stored, known }: { stored: readonly Recipe[]; known: boolean }) {
   const language = useLocale();
-  const { value: own, set, undo, redo, canUndo, canRedo } = useHistory<readonly Recipe[]>(stored);
+  const { value: own, set, undo, redo, canUndo, canRedo, reset } = useHistory<readonly Recipe[]>(stored);
+  const turns = useForeignTurns();
+  const turn = useRef(turns);
   const [chosen, setChosen] = useState(() => {
-    const wanted = asked();
+    const wanted = known ? asked() : "";
     return stored.some((recipe) => recipe.id === wanted) || readyRecipes.some((recipe) => recipe.id === wanted) ? wanted : (stored[0]?.id ?? readyRecipes[0].id);
   });
   const [open, setOpen] = useState<string | null>(null);
@@ -50,11 +61,15 @@ function Book({ stored }: { stored: readonly Recipe[] }) {
   const importing = useRef<HTMLInputElement>(null);
   const [refused, setRefused] = useState(false);
 
-  // What is on the page goes to the shelf, also when it is undone.
+  // What is on the page goes to the shelf, also when it is undone. What another tab has put there comes to the page.
   useEffect(() => {
-    if (own === stored) return;
-    void changeShelf((now) => ({ ...now, recipes: own })).then((kept) => setRefused(!kept));
-  }, [own, stored]);
+    if (turn.current !== turns) {
+      turn.current = turns;
+      reset(stored);
+    } else if (own !== stored) {
+      void changeShelf((now) => ({ ...now, recipes: own })).then((kept) => setRefused(!kept));
+    }
+  }, [own, stored, turns, reset]);
 
   const mine = own.find((recipe) => recipe.id === chosen);
   const given = mine ? undefined : (readyRecipes.find((recipe) => recipe.id === chosen) ?? readyRecipes[0]);
@@ -130,7 +145,7 @@ function Book({ stored }: { stored: readonly Recipe[] }) {
   useCommands([
     { id: "undo", title: t("Undo"), group: t("Edit"), keys: "mod+z", run: undo, when: canUndo },
     { id: "redo", title: t("Redo"), group: t("Edit"), keys: ["mod+shift+z", "mod+y"], run: redo, when: canRedo },
-    { id: "open", title: t("Choose files"), group: t("Recipes"), keys: "mod+o", run: pick },
+    { id: "open", title: t("Choose files"), group: t("Recipes"), keys: "mod+o", run: () => pickByKey(pick) },
     { id: "new-recipe", title: t("New recipe"), group: t("Recipes"), run: create },
     { id: "add-recipe", title: t("Add a recipe from a file"), group: t("Recipes"), run: () => importing.current?.click() },
   ]);
@@ -224,5 +239,5 @@ export function RecipeBook() {
   const ready = useShelfReady();
   const { recipes } = useShelf();
   // Starts afresh once it is known what an earlier visit has left here.
-  return <Book key={ready ? "read" : "waiting"} stored={recipes} />;
+  return <Book key={ready ? "read" : "waiting"} stored={recipes} known={ready} />;
 }

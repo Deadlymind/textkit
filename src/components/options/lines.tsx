@@ -32,6 +32,7 @@ export function LinesPanel({ options, onChange, result }: PanelProps<"lines">) {
         </Check>
         <Choice
           label={t("Trim spaces")}
+          columns={2}
           value={options.trim}
           onChange={(trim) => onChange({ trim })}
           options={[

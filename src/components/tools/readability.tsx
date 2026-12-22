@@ -70,7 +70,7 @@ function Scale({ name, value, level, names, note }: { name: string; value: strin
 export function Readability() {
   const work = useWorkingText("readability");
   const { desk, text, base, stages, folded } = work;
-  const { strip, field: files } = useTextIntake();
+  const { strip, field: files, put } = useTextIntake();
   const { long } = desk.optionsOf("readability");
   const job = useMemo<Extract<Job, { tool: "readability" }>>(() => ({ tool: "readability", text }), [text]);
   const { result, of, pending, error } = useJob("readability", job);
@@ -129,7 +129,7 @@ export function Readability() {
             name: t("Text"),
             note: work.sample ? t("a sample, paste your own over it") : lengthOf(text),
             strip,
-            body: <TextSheet text={text} onType={(typed) => desk.type(typed, folded)} layers={layers} lit="chosen" field={sheet} />,
+            body: <TextSheet text={text} onType={(typed) => desk.type(typed, folded)} onReplace={put} layers={layers} lit="chosen" field={sheet} />,
           },
         ]}
         result={{

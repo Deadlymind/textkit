@@ -1,6 +1,7 @@
-.copy,
-.download,
-.next {
+/* The element in front makes these stronger than what all buttons share. */
+button.copy,
+button.download,
+button.next {
   padding-inline: 0.75rem;
 }
 .send {
@@ -49,14 +50,27 @@
     margin: 0;
   }
 }
+/* Most languages need longer words for these four buttons than English does. */
+@container out (max-width: 36rem) {
+  :global(html:not([lang="en"])) .send {
+    justify-content: center;
+    gap: 0;
+    width: 2.5rem;
+    padding: 0;
+    font-size: 0;
+  }
+  :global(html:not([lang="en"])) .send svg {
+    margin: 0;
+  }
+}
 @media (max-width: 760px) {
   .sendBox,
   .copy svg,
   .next svg {
     display: none;
   }
-  .copy,
-  .next {
+  button.copy,
+  button.next {
     padding-inline: 0.7rem;
   }
   /* Only the icon fits; the word is still there for those who listen. */
@@ -68,7 +82,7 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  .download {
+  button.download {
     width: 2.75rem;
     padding: 0;
   }
@@ -76,10 +90,11 @@
     flex: 1;
     min-width: 0;
   }
+  /* Cut off with dots when it is too long, but never at the top or the bottom of a letter. */
   .next > span {
     overflow: hidden;
-    padding-top: 0.12em;
-    text-box: normal;
+    padding-block: 0.3em;
+    margin-block: -0.3em;
     text-overflow: ellipsis;
     white-space: nowrap;
   }

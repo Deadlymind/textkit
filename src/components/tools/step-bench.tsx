@@ -125,7 +125,7 @@ export function StepBench<T extends StepTool>({ bench, lead, about, layers, text
   note?: string;
 }) {
   const desk = useDesk();
-  const { strip, field } = useTextIntake();
+  const { strip, field, put } = useTextIntake();
   const { slug, text, base, folded, editing, result, error, pending } = bench;
   // The union of all steps and the step of one tool are the same thing here, only the compiler cannot tell.
   const step = bench.step as unknown as Step;
@@ -133,6 +133,7 @@ export function StepBench<T extends StepTool>({ bench, lead, about, layers, text
   const output = result?.output ?? "";
   const canCompare = text.length + output.length <= comparable * 2;
   const view = chosen === "changes" && !canCompare ? "plain" : chosen;
+  const open = views.filter((one) => one !== "changes" || canCompare);
   const place = folded + 1;
 
   const keep = () => {
@@ -149,7 +150,7 @@ export function StepBench<T extends StepTool>({ bench, lead, about, layers, text
     id: "result",
     name: resultName ?? t("Result"),
     note: pending ? t("Working…") : editing ? [t("after step {n}", { n: place }), said].filter(Boolean).join(", ") : said,
-    extra: views.length > 1 ? <ViewSwitch views={views.filter((one) => one !== "changes" || canCompare)} view={view} listName={listName} onView={setView} /> : null,
+    extra: open.length > 1 ? <ViewSwitch views={open} view={view} listName={listName} onView={setView} /> : null,
     body: error ? (
       <p className={s.error} role="alert">
         {diagnostic(error)}
@@ -176,6 +177,7 @@ export function StepBench<T extends StepTool>({ bench, lead, about, layers, text
             note: editing ? t("before step {n}", { n: place }) : bench.sample ? t("a sample, paste your own over it") : undefined,
             text,
             onType: (typed) => desk.type(typed, folded),
+            onReplace: put,
             strip,
             layers,
             placeholder,

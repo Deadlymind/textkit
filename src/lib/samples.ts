@@ -181,7 +181,7 @@ export function sampleFor(slug: ToolSlug, language: string): string {
 
 /** The page of a book as it comes out of a PDF: cut at the page width, with holes where the lines were stretched. */
 function fromPdf(language: string): string {
-  const lines = wrapText(whole(prose, language), { width: language === "zh" || language === "ja" ? 24 : 46, breakLongWords: language === "zh" || language === "ja" }).split("\n");
+  const lines = wrapText(whole(prose, language), { width: language === "zh" || language === "ja" ? 15 : 32, breakLongWords: language === "zh" || language === "ja" }).split("\n");
   return lines.map((line, index) => (index % 3 === 2 ? line.replace(" ", "  ") : line)).join("\n");
 }
 

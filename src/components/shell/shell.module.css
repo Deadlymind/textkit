@@ -59,12 +59,12 @@
 .palette {
   margin-inline-end: 0.6rem;
 }
-.iconButton {
+button.iconButton {
   width: 2.75rem;
   height: 2.75rem;
   padding: 0;
 }
-.iconButton > span {
+button.iconButton > span {
   padding: 0;
   display: grid;
 }
@@ -75,7 +75,7 @@
 :global(html:not(.dark)) .moon {
   display: none;
 }
-.themeMenu {
+div.themeMenu {
   min-width: 11rem;
 }
 .chosen {

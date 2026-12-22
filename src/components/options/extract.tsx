@@ -24,7 +24,7 @@ const separators = [
 export function ExtractPanel({ options, onChange }: PanelProps<"extract">) {
   return (
     <div className={s.panel}>
-      <Choice label={t("Pull out all")} value={options.kind} options={kinds.map(({ value, label }) => ({ value, label: t(label) }))} onChange={(kind) => onChange({ kind })} />
+      <Choice label={t("Pull out all")} columns={3} value={options.kind} options={kinds.map(({ value, label }) => ({ value, label: t(label) }))} onChange={(kind) => onChange({ kind })} />
       <Group title={t("The list")}>
         <Check label={t("Remove duplicates")} checked={options.unique} onChange={(unique) => onChange({ unique })}>
           <Check label={t("Ignore capital letters")} checked={options.ignoreCase} onChange={(ignoreCase) => onChange({ ignoreCase })} />

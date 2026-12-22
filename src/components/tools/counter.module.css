@@ -31,9 +31,6 @@
   letter-spacing: -0.035em;
   line-height: 1;
 }
-.large > div + div dd {
-  font-weight: 500;
-}
 .rows {
   margin-top: 1.1rem;
   border-top: 2px solid var(--ink);

@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { t } from "@/i18n";
+import { glide } from "@/lib/motion";
 import { useLocale } from "@/use-locale";
 import s from "./bench.module.css";
 
@@ -71,13 +72,14 @@ export function Bench({ sheets = [], result, options, optionsName, actions, belo
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const drawer = useRef<HTMLElement>(null);
+  const table = useRef<HTMLDivElement>(null);
   const close = () => {
     setOpen(false);
     toggle.current?.focus({ preventScroll: true });
   };
   const tabs = sheets.length ? [...sheets, result] : [];
   return (
-    <div className={s.bench} data-layout={layout} data-open={open || undefined} data-desk-part="">
+    <div ref={table} className={s.bench} data-layout={layout} data-open={open || undefined} data-desk-part="">
       {tabs.length ? (
         <div className={s.tabs} role="group" aria-label={t("Show")}>
           {tabs.map((pane) => (
@@ -120,10 +122,13 @@ export function Bench({ sheets = [], result, options, optionsName, actions, belo
             aria-controls={`${id}-options`}
             onClick={() => {
               if (open) return setOpen(false);
-              // The result stays in view above the options, so every change shows at once.
+              // The result moves up into the room above the options, so every change shows at once.
               setSide(result.id);
               setOpen(true);
-              setTimeout(() => drawer.current?.querySelector<HTMLElement>("div button, input, select")?.focus({ preventScroll: true }), 0);
+              setTimeout(() => {
+                drawer.current?.querySelector<HTMLElement>("div button, input, select")?.focus({ preventScroll: true });
+                table.current?.scrollIntoView({ block: "start", behavior: glide() });
+              }, 0);
             }}
           >
             <span>{t("Options")}</span>

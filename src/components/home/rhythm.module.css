@@ -19,6 +19,19 @@
   height: clamp(13rem, 27vw, 24rem);
   margin-top: 2.5rem;
 }
+/* No text, no bars: only the ground they would stand on. */
+.none {
+  display: grid;
+  align-content: end;
+  min-height: clamp(13rem, 27vw, 24rem);
+  margin-top: 2.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 3px solid var(--ink);
+  font-size: clamp(1.25rem, 2.1vw, 1.85rem);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+}
 .said {
   display: grid;
   grid-template-columns: 11.75rem minmax(0, 1fr) auto;

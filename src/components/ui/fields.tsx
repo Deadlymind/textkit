@@ -47,8 +47,8 @@ export interface Option<V extends string> {
   hint?: string;
 }
 
-/** One of a few, all visible: in a row, in `columns`, or one below the other. */
-export function Choice<V extends string>({ label, value, options, onChange, hideLabel, columns }: { label: string; value: V; options: readonly Option<V>[]; onChange: (value: V) => void; hideLabel?: boolean; columns?: 1 | 2 }) {
+/** One of a few, all visible: in a row, or in `columns`. Three columns are for five choices, three and two. */
+export function Choice<V extends string>({ label, value, options, onChange, hideLabel, columns }: { label: string; value: V; options: readonly Option<V>[]; onChange: (value: V) => void; hideLabel?: boolean; columns?: 1 | 2 | 3 }) {
   const id = useId();
   const hint = options.find((option) => option.value === value)?.hint;
   return (

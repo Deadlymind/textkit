@@ -8,6 +8,7 @@ import o from "@/components/options/options.module.css";
 import { Button } from "@/components/ui/button";
 import { Check, Choice, Group } from "@/components/ui/fields";
 import { locale, plural, t } from "@/i18n";
+import { glide } from "@/lib/motion";
 import { diagnostic, number, percent, statistic } from "@/lib/presentation";
 import { changedSample } from "@/lib/samples";
 import { formatDiff, type DiffOptions } from "@/lib/text/diff";
@@ -30,7 +31,7 @@ export function Diff() {
   const work = useWorkingText("text-diff");
   const { desk, language, base, stages, folded, sample } = work;
   const { state } = desk;
-  const { strip, field } = useTextIntake();
+  const { strip, field, put } = useTextIntake();
   const second = useRef<HTMLInputElement>(null);
   const { optionsOf } = desk;
   const { inline, ...options } = useMemo(() => optionsOf("diff"), [optionsOf]);
@@ -70,7 +71,7 @@ export function Diff() {
     if (!places.length) return;
     const at = stop ? (stop.at + by + places.length) % places.length : by > 0 ? 0 : places.length - 1;
     setVisit({ of: job, at, total: places.length });
-    places[at].scrollIntoView({ block: "center", behavior: "smooth" });
+    places[at].scrollIntoView({ block: "center", behavior: glide() });
     places[at].focus({ preventScroll: true });
   };
 
@@ -102,6 +103,7 @@ export function Diff() {
             text: left,
             // What was only a sample on the other side has to stay there while this side is typed into.
             onType: (typed) => (stepped ? desk.type(typed, 0) : desk.type(typed, folded, right)),
+            onReplace: put,
             strip,
             placeholder: t("The first version. Type, paste, or drop a text file…"),
           }),
@@ -111,6 +113,7 @@ export function Diff() {
             note: stepped ? t("after the steps") : minutes ? t("with everything fixed") : undefined,
             text: right,
             onType: stepped ? undefined : (typed) => desk.setOther(typed, "typing-second"),
+            onReplace: (pasted) => desk.setOther(pasted),
             onDrop: (file) => void openSecond(file),
             strip: (
               <>
