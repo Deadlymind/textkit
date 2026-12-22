@@ -55,4 +55,16 @@
   .bar > ol > li {
     flex: none;
   }
+  /* All of it in one row under the chain. */
+  .tools {
+    flex: 1;
+    justify-content: space-between;
+    margin-inline-start: -0.6rem;
+  }
+  .tools > button {
+    padding-inline: 0.6rem;
+  }
+  .tools > button:last-child svg {
+    display: none;
+  }
 }

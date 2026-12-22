@@ -1,4 +1,5 @@
 import { t } from "@/i18n";
+import { wrapText } from "./text/transform";
 import type { ToolSlug } from "./tools";
 
 /** Texts to work on when nobody has brought one yet. All of them were written for TextKit; the people and addresses are made up. */
@@ -178,10 +179,18 @@ export function sampleFor(slug: ToolSlug, language: string): string {
   }
 }
 
+/** The page of a book as it comes out of a PDF: cut at the page width, with holes where the lines were stretched. */
+function fromPdf(language: string): string {
+  const lines = wrapText(whole(prose, language), { width: language === "zh" || language === "ja" ? 24 : 46, breakLongWords: language === "zh" || language === "ja" }).split("\n");
+  return lines.map((line, index) => (index % 3 === 2 ? line.replace(" ", "  ") : line)).join("\n");
+}
+
+export const recipeSample = (sample: ToolSlug | "pdf", language: string): string => (sample === "pdf" ? fromPdf(language) : sampleFor(sample, language));
+
 /** A few files that give every recipe something to do. */
 export const sampleFiles = (language: string): { name: string; text: string }[] => [
   { name: "minutes.txt", text: pieClub(language) },
-  { name: "newsletter.txt", text: whole(messy, language) },
+  { name: "lighthouse.txt", text: fromPdf(language) },
   { name: "guests.txt", text: whole(list, language) },
   { name: "offsite-notes.txt", text: whole(contacts, language) },
 ];

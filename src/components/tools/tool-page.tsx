@@ -23,12 +23,14 @@ export function ToolPage({ slug, children }: { slug: ToolSlug; children: ReactNo
   // The three that follow in the list, so that every tool is recommended somewhere.
   const next = [1, 2, 3].map((step) => tools[(at + step) % tools.length]);
   return (
-    <div className="wrap">
+    <div className={`${s.page} wrap`}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }} />
       <ToolTabs slug={slug} />
       <header className={s.top}>
-        <h1>{tool.heading}</h1>
-        <FavouriteButton slug={slug} />
+        <div className={s.title}>
+          <h1>{tool.heading}</h1>
+          <FavouriteButton slug={slug} />
+        </div>
         <p>{tool.intro}</p>
       </header>
       {children}

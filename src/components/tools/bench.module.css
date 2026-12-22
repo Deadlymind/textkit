@@ -1,11 +1,11 @@
 .bench {
   --sheet-height: max(25rem, calc(100dvh - 27.5rem));
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 18.5rem minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) 17.75rem minmax(0, 1fr);
   grid-template-areas:
     "text options result"
     "below below below";
-  gap: 0 1.75rem;
+  gap: 0 1.6rem;
 }
 .bench[data-layout="make"] {
   grid-template-columns: 20rem minmax(0, 1fr);
@@ -44,6 +44,12 @@
 }
 .out > .pane {
   flex: 1;
+}
+/* The buttons below the result know how much room they have. */
+@media (min-width: 761px) {
+  .out {
+    container: out / inline-size;
+  }
 }
 .head,
 .optionsHead {
@@ -100,9 +106,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.35rem;
   padding-block: 0.6rem;
   background: var(--ground);
+  /* The edges of the sheet behind it stay behind it. */
+  box-shadow:
+    2px 0 0 var(--ground),
+    -2px 0 0 var(--ground);
 }
 .strip {
   gap: 0.1rem;
@@ -216,13 +226,15 @@
     flex-wrap: nowrap;
     padding: 0.55rem var(--side) calc(0.55rem + env(safe-area-inset-bottom));
     border-top: 1.5px solid var(--pad);
+    box-shadow: none;
   }
   .toggle {
     display: inline-flex;
+    flex: none;
     align-items: center;
     gap: 0.45rem;
     min-height: 2.75rem;
-    padding: 0.35rem 0.85rem;
+    padding: 0.35rem 0.65rem;
     border: 1.5px solid var(--edge);
     border-radius: 3px;
     background: var(--sheet);

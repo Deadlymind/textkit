@@ -10,11 +10,11 @@ export interface Note {
 const words: Record<FindingKind, (n: number) => Note> = {
   html: (n) => ({ title: plural(n, "{count} HTML tag", "{count} HTML tags"), action: t("Keep only the text") }),
   hidden: (n) => ({ title: plural(n, "{count} hidden character", "{count} hidden characters"), action: n === 1 ? t("Remove it") : t("Remove them") }),
-  lookAlikes: (n) => ({ title: plural(n, "{count} letter from another alphabet", "{count} letters from another alphabet"), action: n === 1 ? t("Put the right one in") : t("Put the right ones in") }),
+  lookAlikes: (n) => ({ title: plural(n, "{count} look-alike letter", "{count} look-alike letters"), action: n === 1 ? t("Put the right one in") : t("Put the right ones in") }),
   capitals: () => ({ title: t("Everything in capitals"), action: t("Use sentence case") }),
   hardWraps: (n) => ({ title: plural(n, "{count} line cut in mid-sentence", "{count} lines cut in mid-sentence"), action: t("Join them up") }),
   punctuationSpaces: (n) => ({ title: plural(n, "{count} gap before a full stop or comma", "{count} gaps before full stops or commas"), action: n === 1 ? t("Close the gap") : t("Close the gaps") }),
-  doubledWords: (n) => ({ title: plural(n, "{count} word typed twice", "{count} words typed twice"), action: t("Remove the second one") }),
+  doubledWords: (n) => ({ title: plural(n, "{count} word typed twice", "{count} words typed twice"), action: n === 1 ? t("Remove one") : t("Remove the copies") }),
   doubleSpaces: (n) => ({ title: plural(n, "{count} double space", "{count} double spaces"), action: n === 1 ? t("Make it single") : t("Make them single") }),
   lineEnds: (n) => ({ title: plural(n, "{count} line ends in spaces", "{count} lines end in spaces"), action: t("Trim the ends") }),
   mixedQuotes: () => ({ title: t("Curly and straight quotes mixed"), action: t("Straighten them") }),

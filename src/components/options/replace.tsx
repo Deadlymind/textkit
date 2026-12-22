@@ -22,7 +22,7 @@ export function ReplacePanel({ options, onChange, result }: PanelProps<"replace"
         <Check label={t("Match case")} checked={options.caseSensitive} onChange={(caseSensitive) => onChange({ caseSensitive })} />
         <Check label={t("Whole words only")} checked={options.wholeWord} onChange={(wholeWord) => onChange({ wholeWord })} />
         <Check label={t("Regular expression")} hint={t("Groups in brackets come back as $1, $2 and so on.")} checked={options.regex} onChange={(regex) => onChange({ regex })} />
-        <Check label={t("Read \\n and \\t as line break and tab")} checked={options.regex || options.escapes} disabled={options.regex} onChange={(escapes) => onChange({ escapes })} />
+        <Check label={t("Read \\n and \\t as line break and tab")} hint={options.regex ? t("A regular expression does that by itself.") : undefined} checked={options.regex || options.escapes} disabled={options.regex} onChange={(escapes) => onChange({ escapes })} />
       </Group>
     </div>
   );

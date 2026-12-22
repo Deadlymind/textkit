@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 import { fileName, save, useCommands } from "@/kit";
 import { diagnostic } from "@/lib/presentation";
-import { sampleFor } from "@/lib/samples";
+import { recipeSample } from "@/lib/samples";
 import { newId } from "@/lib/shelf";
 import type { Step } from "@/lib/text/steps";
 import { homeOfStep, toolHref, type ToolSlug } from "@/lib/tools";
@@ -33,12 +33,12 @@ export interface OneText {
  * The text a recipe is tried on: what was put here, else the text on the desk, else a sample that
  * gives the recipe something to do.
  */
-export function useOneText(steps: readonly Step[], sample: ToolSlug): OneText {
+export function useOneText(steps: readonly Step[], sample: ToolSlug | "pdf"): OneText {
   const language = useLocale();
   const { state } = useDesk();
   const [typed, setText] = useState<string | null>(null);
   const onDesk = useChain("recipe-desk", state.text ?? "", state.text === null ? none : state.steps, language).text;
-  const text = typed ?? (state.text === null ? sampleFor(sample, language) : onDesk);
+  const text = typed ?? (state.text === null ? recipeSample(sample, language) : onDesk);
   const run = useChain("recipe-text", text, steps, language);
   return { text, setText, run, sample: typed === null && state.text === null };
 }
@@ -101,7 +101,7 @@ export function RunText({ name, steps, one }: { name: string; steps: readonly St
             {t("Download")}
           </Button>
           <Button kind="quiet" icon={Wrench} onClick={toTools}>
-            {t("Work on it with the tools")}
+            {t("Open in the tools")}
           </Button>
         </p>
       </section>

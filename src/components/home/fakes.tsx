@@ -56,13 +56,14 @@ export function Fakes() {
                 className={s.address}
                 data-state={picked === null ? undefined : index === real ? "real" : "fake"}
                 aria-pressed={picked === index}
-                aria-label={
+                // The name begins with what can be seen, for those who say it aloud.
+                aria-label={`${addresses[index]}, ${
                   picked === null
-                    ? t("Address {n}", { n: index + 1 })
+                    ? t("address {n}", { n: index + 1 })
                     : index === real
-                      ? t("Address {n}: real", { n: index + 1 })
-                      : t("Address {n}: false, it holds {name}", { n: index + 1, name: hiddenName(flaws[index][0].code) })
-                }
+                      ? t("address {n}: real", { n: index + 1 })
+                      : t("address {n}: false, it holds {name}", { n: index + 1, name: t(hiddenName(flaws[index][0].code)) })
+                }`}
                 onClick={() => pick(index)}
                 onPointerMove={(event) => follow(event, index)}
                 onKeyDown={(event) => step(event, index)}

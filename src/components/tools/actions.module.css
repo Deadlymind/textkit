@@ -1,3 +1,8 @@
+.copy,
+.download,
+.next {
+  padding-inline: 0.75rem;
+}
 .send {
   display: inline-flex;
   align-items: center;
@@ -17,8 +22,23 @@
 .send:disabled {
   opacity: 0.55;
 }
+/* One row for as long as possible: first the icons make room. */
+@container out (max-width: 33rem) {
+  .next svg {
+    display: none;
+  }
+}
+@container out (max-width: 30rem) {
+  .copy svg,
+  .download svg,
+  .send svg {
+    display: none;
+  }
+}
 @media (max-width: 760px) {
-  .send {
+  .send,
+  .copy svg,
+  .next svg {
     display: none;
   }
   /* Only the icon fits; the word is still there for those who listen. */
@@ -36,5 +56,13 @@
   }
   .next {
     flex: 1;
+    min-width: 0;
+  }
+  .next > span {
+    overflow: hidden;
+    padding-top: 0.12em;
+    text-box: normal;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }

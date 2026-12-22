@@ -288,7 +288,7 @@ button.stepName:hover strong {
     flex: none;
   }
   .shelf {
-    flex-direction: column-reverse;
+    flex-flow: column-reverse nowrap;
     align-items: stretch;
   }
   .card {

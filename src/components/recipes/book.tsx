@@ -60,7 +60,7 @@ function Book({ stored }: { stored: readonly Recipe[] }) {
   const given = mine ? undefined : (readyRecipes.find((recipe) => recipe.id === chosen) ?? readyRecipes[0]);
   const steps: readonly Step[] = mine?.steps ?? given?.steps ?? [];
   const name = mine?.name ?? t(given?.name ?? "");
-  const sample: ToolSlug = given?.sample ?? (steps[0] ? homeOfStep[steps[0].tool] : "text-cleaner");
+  const sample: ToolSlug | "pdf" = given?.sample ?? (steps[0] ? homeOfStep[steps[0].tool] : "text-cleaner");
   const one = useOneText(steps, sample);
 
   const choose = (id: string) => {

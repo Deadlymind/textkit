@@ -9,8 +9,8 @@ export interface ReadyRecipe {
   id: string;
   name: string;
   about: string;
-  /** The tool whose sample gives it something to do. */
-  sample: ToolSlug;
+  /** The tool whose sample gives it something to do, or a page out of a PDF. */
+  sample: ToolSlug | "pdf";
   steps: readonly Step[];
 }
 
@@ -21,7 +21,7 @@ export const readyRecipes: readonly ReadyRecipe[] = [
     id: "ready-pdf",
     name: "Pasted from a PDF",
     about: "Joins the lines that were cut at the page width and closes the gaps in between.",
-    sample: "text-cleaner",
+    sample: "pdf",
     steps: [{ id: "pdf-1", tool: "clean", options: { ...clean, lineBreaks: "unwrap", punctuationSpaces: true, collapseBlankLines: true } }],
   },
   {

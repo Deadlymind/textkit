@@ -35,13 +35,13 @@ export function Actions({ slug, output, file, crlf, about, onContinue }: {
   const why = empty ? t("There is no result yet") : undefined;
   return (
     <>
-      <Button kind="main" icon={Copy} disabled={empty} title={why} onClick={() => void copyText(output)}>
+      <Button kind="main" icon={Copy} disabled={empty} title={why} className={s.copy} onClick={() => void copyText(output)}>
         {t("Copy")}
       </Button>
       <Button icon={Download} disabled={empty} title={why} className={s.download} onClick={download}>
         {t("Download")}
       </Button>
-      <Menu label={t("Continue with…")} icon={ListPlus} disabled={empty} title={why} className={s.next}>
+      <Menu label={t("Continue with…")} icon={ListPlus} caret={false} disabled={empty} title={why} className={s.next}>
         {(close) => (
           <>
             <p>{about ?? t("The result goes along as the text of the next tool.")}</p>

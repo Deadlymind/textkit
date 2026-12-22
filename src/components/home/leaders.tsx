@@ -29,7 +29,7 @@ export function Leaders({ field, notes, findings, lit }: { field: RefObject<HTML
           const mark = paper.querySelector(`[data-kinds~="${kind}"]`)?.getClientRects()[0];
           const note = list.querySelector(`[data-note="${kind}"]`)?.getBoundingClientRect();
           const at = mark ? mark.top + mark.height / 2 : Number.NaN;
-          return note && at > sheet.top && at < sheet.bottom ? [{ kind, from: at - area.top, to: note.top + 16 - area.top }] : [];
+          return note && at > sheet.top && at < sheet.bottom ? [{ kind, from: at - area.top, to: note.top + 17 - area.top }] : [];
         }),
       );
     };

@@ -28,6 +28,6 @@ export function Cleaner() {
     return findings.filter(({ kind }) => shown[kind]).map(({ kind, places }) => ({ kind, places }));
   }, [findings, bench.options]);
   const same = bench.text !== "" && !bench.pending && bench.result?.output === bench.text;
-  const note = cleansNothing(bench.options) ? t("Nothing is switched on, so the text is unchanged.") : same ? t("Already clean: none of the chosen fixes found anything to change.") : undefined;
+  const note = cleansNothing(bench.options) ? t("nothing is switched on") : same ? t("already clean") : undefined;
   return <StepBench bench={bench} about="clean" layers={layers} textName={t("Messy text")} resultName={t("Clean text")} note={note} />;
 }

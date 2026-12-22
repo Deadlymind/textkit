@@ -76,7 +76,7 @@ function isShouting(text: string): boolean {
 /**
  * Headline-style capitals. Articles, short conjunctions and short prepositions stay lower case
  * unless they open or close the line or follow a colon. Words that already carry capitals of
- * their own (iPhone, NASA) are left alone unless the whole line is in capitals.
+ * their own (iPhone, NASA) and names_like_this are left alone unless the whole line is in capitals.
  */
 export function toTitleCase(text: string, language?: string): string {
   return splitLines(text)
@@ -92,7 +92,8 @@ export function toTitleCase(text: string, language?: string): string {
         out += between;
         cursor = at + word.length;
         const small = lower(word, language);
-        const hasOwnCapitals = !shouting && word.slice(1) !== word.slice(1).toLowerCase();
+        // iPhone and NASA, and names out of a program, which hang together by underscores.
+        const hasOwnCapitals = !shouting && (word.slice(1) !== word.slice(1).toLowerCase() || line[at - 1] === "_" || line[cursor] === "_");
         const previous = i > 0 ? matches[i - 1][0].toLowerCase() : "";
         // "Mr. and Mrs.", "vs. the", "U.S. and": the full stop belongs to an abbreviation, not to the end of a clause.
         const afterAbbreviation = between.startsWith(".") && (/^\p{L}$/u.test(previous) || TITLE_ABBREVIATIONS.has(previous));

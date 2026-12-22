@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode, RefObject } from "react";
+import type { RefObject } from "react";
 import { useBase, useDesk, type Desk } from "@/components/desk/desk";
 import { editableLength, shownLength } from "@/components/desk/files";
 import { Sheet, type MarkKind, type MarkLayer } from "@/components/desk/sheet";
