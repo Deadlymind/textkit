@@ -393,6 +393,41 @@ test("messages leave the row of buttons free", async ({ page }) => {
   }
 });
 
+test("no language cuts the words of the buttons under a result", async ({ page }) => {
+  test.setTimeout(120_000);
+  const languages = ["en", "ar", "bn", "de", "es", "fr", "hi", "id", "it", "ja", "ko", "nl", "pl", "pt", "ru", "tr", "uk", "ur", "vi", "zh"];
+  const cut: string[] = [];
+  for (const language of languages) {
+    await page.setViewportSize(sizes.phone);
+    await page.goto(`/tools/case-converter/?lang=${language}`);
+    await page.waitForFunction((wanted) => document.documentElement.lang === wanted, language);
+    await settle(page, 150);
+    for (const width of [390, 360, 320]) {
+      await page.setViewportSize({ width, height: 700 });
+      await page.waitForTimeout(80);
+      const row = page.locator("[data-bench] button[aria-expanded]").locator("..");
+      await expect(row.locator(":scope > button")).toHaveCount(4);
+      // English has the room for words on an ordinary phone.
+      if (language === "en" && width === 390) await expect(row).not.toHaveAttribute("data-tight");
+      cut.push(
+        ...(await row.evaluate((box, where) => {
+          const edge = box.getBoundingClientRect();
+          return [...box.querySelectorAll<HTMLElement>(":scope > button")].flatMap((button) => {
+            const words = button.querySelector("span");
+            // One pixel wide: only there for those who listen.
+            const shown = words && words.clientWidth > 1 ? words : null;
+            const frame = button.getBoundingClientRect();
+            const inside = frame.left >= edge.left && frame.right <= edge.right;
+            return inside && (!shown || shown.scrollWidth <= shown.clientWidth) ? [] : [`${where}: ${button.textContent}`];
+          });
+        }, `${language} ${width}`)),
+      );
+      if (width === 360 && ["en", "de", "ru"].includes(language)) await shoot(page, `app-row-${language}-phone`);
+    }
+  }
+  expect(cut).toEqual([]);
+});
+
 test("hidden characters are named and taken out", async ({ page }) => {
   await open(page, "/tools/hidden-characters/");
   await expect(page.getByText("eat more pie")).toBeVisible();

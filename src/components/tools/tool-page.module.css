@@ -202,6 +202,10 @@
     color: var(--ink);
     font-size: 1.1875rem;
   }
+  /* While the page still comes in, these words would stand in the place of the text and jump away. */
+  .page:not(:has(> .about)) .top p {
+    display: none;
+  }
   .about,
   .next {
     order: 2;

@@ -73,8 +73,10 @@ button.next {
   button.next {
     padding-inline: 0.7rem;
   }
-  /* Only the icon fits; the word is still there for those who listen. */
-  .download > span {
+  /* Only the icon fits; the word is still there for those who listen. The other two: see useRoomForWords. */
+  .download > span,
+  [data-tight] > .copy > span,
+  [data-tight="2"] > .next > span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -82,15 +84,20 @@ button.next {
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  button.download {
+  button.download,
+  [data-tight] > button.copy {
     width: 2.75rem;
     padding: 0;
+  }
+  [data-tight] > .copy svg,
+  [data-tight="2"] > .next svg {
+    display: block;
   }
   .next {
     flex: 1;
     min-width: 0;
   }
-  /* Cut off with dots when it is too long, but never at the top or the bottom of a letter. */
+  /* Until the row has been measured a long word ends in dots, but no letter is cut at the top or the bottom. */
   .next > span {
     overflow: hidden;
     padding-block: 0.3em;
