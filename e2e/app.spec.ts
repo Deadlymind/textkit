@@ -454,6 +454,14 @@ test("no language cuts the words of the buttons under a result", async ({ page }
         return Boolean(first && last && Math.min(first.left, last.left) >= 0 && Math.max(first.right, last.right) <= document.documentElement.clientWidth);
       });
       if (!keep) cut.push(`${language} ${width}: the button that keeps the step`);
+      // Its name breaks between words, not inside of one.
+      const whole = await page.locator("[data-desk-part] > ol > li:last-child strong").evaluate((name) => {
+        name.style.overflowWrap = "normal";
+        const fits = name.scrollWidth <= name.clientWidth;
+        name.style.overflowWrap = "";
+        return fits;
+      });
+      if (!whole && width >= 360) cut.push(`${language} ${width}: a word in the name of the step`);
       if (width === 360 && ["en", "de", "ru"].includes(language)) await shoot(page, `app-row-${language}-phone`);
     }
   }

@@ -69,17 +69,25 @@
   .bar > ol > li {
     flex: none;
   }
-  /* The step that is being tried out makes room for the button that keeps it: both are in the window together. */
+  /* The step that is being tried out makes room for the button that keeps it: both are in the window
+     together. It gives way first, but only until its longest word: then the button takes a second line. */
   .bar > ol > .live {
     max-width: 100%;
   }
   .trying {
+    flex-shrink: 10000;
+    grid-template-columns: minmax(min-content, 1fr);
+    min-width: min-content;
     padding-inline: 0.65rem;
+  }
+  .bar .trying strong {
+    overflow-wrap: break-word;
   }
   .bar .trying small {
     -webkit-line-clamp: 3;
   }
   .bar .live > button {
+    flex: 0 1 auto;
     max-width: 55vw;
     padding-inline: 0.5rem;
     text-align: start;
@@ -107,5 +115,16 @@
   }
   .tools .saveHere {
     display: flex;
+  }
+}
+/* Here a long word and the button do not fit beside each other. */
+@media (max-width: 340px) {
+  .trying {
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 8rem;
+  }
+  .bar .trying strong {
+    overflow-wrap: anywhere;
+    hyphens: auto;
   }
 }
