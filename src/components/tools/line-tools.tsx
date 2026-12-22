@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useReading } from "@/components/desk/use-chain";
-import { plural } from "@/i18n";
+import { plural, t } from "@/i18n";
 import { number } from "@/lib/presentation";
 import { StepBench, useStepBench } from "./step-bench";
 
