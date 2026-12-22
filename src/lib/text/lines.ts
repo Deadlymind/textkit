@@ -68,6 +68,7 @@ export function trimLine(line: string, mode: LineOptions["trim"]): string {
   return line;
 }
 
+/** Blank lines are gaps between paragraphs, not copies of each other: they stay where they are. */
 export function removeDuplicateLines(
   lines: string[],
   options: { ignoreCase?: boolean; ignoreWhitespace?: boolean; keep?: "first" | "last" } = {},
@@ -82,14 +83,17 @@ export function removeDuplicateLines(
   if (options.keep === "last") {
     const kept: string[] = [];
     for (let i = lines.length - 1; i >= 0; i--) {
-      const k = key(lines[i]);
-      if (seen.has(k)) continue;
-      seen.add(k);
+      if (lines[i].trim()) {
+        const k = key(lines[i]);
+        if (seen.has(k)) continue;
+        seen.add(k);
+      }
       kept.push(lines[i]);
     }
     return kept.reverse();
   }
   return lines.filter((line) => {
+    if (!line.trim()) return true;
     const k = key(line);
     if (seen.has(k)) return false;
     seen.add(k);
@@ -119,7 +123,7 @@ export function shuffleLines(lines: string[], seed: number): string[] {
 export function sortLines(
   lines: string[],
   by: SortBy,
-  options: { descending?: boolean; ignoreCase?: boolean; seed?: number } = {},
+  options: { descending?: boolean; ignoreCase?: boolean; seed?: number; language?: string } = {},
 ): string[] {
   if (by === "none") return lines;
   if (by === "shuffle") return shuffleLines(lines, options.seed ?? 1);
@@ -128,7 +132,7 @@ export function sortLines(
   const indexed = lines.map((line, index) => ({ line, index }));
   let compare: (a: string, b: string) => number;
   if (by === "alpha" || by === "natural") {
-    const collator = new Intl.Collator(undefined, {
+    const collator = new Intl.Collator(options.language, {
       numeric: by === "natural",
       sensitivity: options.ignoreCase ? "accent" : "variant",
     });
@@ -167,15 +171,20 @@ export function sortLines(
 }
 
 export function numberLines(lines: string[], start: number, separator: string, pad: boolean): string[] {
-  const width = pad ? String(start + lines.length - 1).length : 0;
-  return lines.map((line, i) => `${String(start + i).padStart(width, "0")}${separator}${line}`);
+  const digits = (n: number) => String(Math.abs(n)).length;
+  const width = pad ? Math.max(digits(start), digits(start + lines.length - 1)) : 0;
+  return lines.map((line, i) => {
+    const n = start + i;
+    // The sign goes before the zeros: -01, not 0-1.
+    return `${n < 0 ? "-" : ""}${String(Math.abs(n)).padStart(width, "0")}${separator}${line}`;
+  });
 }
 
 /**
  * Run every enabled step in a fixed order: split, trim, remove empty, remove duplicates, sort,
  * reverse, prefix and suffix, number, join.
  */
-export function processLines(text: string, options: LineOptions): LineResult {
+export function processLines(text: string, options: LineOptions, language?: string): LineResult {
   if (text.length === 0) return { output: "", linesIn: 0, linesOut: 0, emptyRemoved: 0, duplicatesRemoved: 0 };
   const endsWithBreak = /(?:\r\n|\r|\n)$/.test(text);
   let lines = splitLines(text);
@@ -211,6 +220,7 @@ export function processLines(text: string, options: LineOptions): LineResult {
     descending: options.sortDescending,
     ignoreCase: options.sortIgnoreCase,
     seed: options.seed,
+    language,
   });
   if (options.reverse) lines = lines.slice().reverse();
 

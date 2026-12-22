@@ -1,0 +1,234 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCommands, useDraft, useHistory } from "@/kit";
+import { pieClub, sampleFor } from "@/lib/samples";
+import { newId, soundSteps } from "@/lib/shelf";
+import { defaultCountOptions, type CountOptions } from "@/lib/text/count";
+import { defaultDiffOptions, type DiffOptions } from "@/lib/text/diff";
+import { defaultLoremOptions, defaultRandomOptions, type LoremOptions, type RandomOptions } from "@/lib/text/generate";
+import { defaultStepOptions, withStep, type Step, type StepOptions, type StepTool } from "@/lib/text/steps";
+import type { ToolSlug } from "@/lib/tools";
+
+/** The options of the tools that report on a text or make one instead of changing it. */
+export interface OtherOptions {
+  count: CountOptions;
+  diff: DiffOptions & { inline: boolean };
+  lorem: LoremOptions;
+  random: RandomOptions;
+  readability: { long: number };
+  /** Which of its jobs a page with several of them shows. */
+  transform: { by: "reverse" | "repeat" | "truncate" | "wrap" };
+  generator: { make: "lorem" | "slug" | "random" };
+}
+export type ToolOptions = StepOptions & OtherOptions;
+
+export const defaultToolOptions: ToolOptions = {
+  ...defaultStepOptions,
+  // Something to see at first sight: a tool that opens with everything switched off explains nothing.
+  lines: { ...defaultStepOptions.lines, trim: "both", removeEmpty: true, dedupe: true, dedupeIgnoreCase: true, sortBy: "alpha" },
+  count: defaultCountOptions,
+  diff: { ...defaultDiffOptions, inline: false },
+  lorem: defaultLoremOptions,
+  random: defaultRandomOptions,
+  readability: { long: 25 },
+  transform: { by: "reverse" },
+  generator: { make: "lorem" },
+};
+
+/**
+ * Everything on the desk. The text people see is never stored: it is the text it started from,
+ * run through the steps. That is why steps can be changed, moved and taken back at any time.
+ */
+export interface DeskState {
+  /** Where the text starts; null while every tool still shows its own sample. */
+  text: string | null;
+  /** The minutes from the front page are on the desk, in place of the samples of the tools. */
+  minutes?: boolean;
+  /** The name of the opened file without its ending. */
+  name: string | null;
+  /** The file had the line breaks of Windows: it gets them back when it is saved. */
+  crlf?: boolean;
+  steps: readonly Step[];
+  /** The second text of the comparison; null while it shows its sample. */
+  other: string | null;
+  /** The options of each tool the way they were left. */
+  options: Partial<ToolOptions>;
+}
+
+const blank: DeskState = { text: null, name: null, steps: [], other: null, options: {} };
+const DRAFT = "desk";
+
+export interface Desk {
+  state: DeskState;
+  /** True once a draft of an earlier visit has been read, or there was none. */
+  ready: boolean;
+  savedAt: number | null;
+  /** The step of the chain whose options are open, if it still exists. */
+  editing: string | null;
+  edit: (id: string | null) => void;
+  optionsOf: <K extends keyof ToolOptions>(tool: K) => ToolOptions[K];
+  /** `start` are the options to begin from while none have been chosen yet; otherwise it is the usual ones. */
+  setOptions: <K extends keyof ToolOptions>(tool: K, change: Partial<ToolOptions[K]>, start?: ToolOptions[K]) => void;
+  /**
+   * Typing: the text now starts from what was typed. The first `folded` steps, those that led to the
+   * text somebody typed into, are part of it from now on. A burst of typing is undone at once.
+   * `other` is the second text of the comparison as it stands, in case it was only a sample so far.
+   */
+  type: (text: string, folded: number, other?: string) => void;
+  /** Another text altogether, from a file, the clipboard or a tool. */
+  put: (text: string, name?: string | null) => void;
+  /** Another text for a chain that stays as it is. */
+  swap: (text: string, name?: string | null) => void;
+  setOther: (text: string | null, label?: string) => void;
+  /** Two texts to compare, without any steps. */
+  compare: (text: string, other: string) => void;
+  /** Take the sheet of the front page along to a tool. */
+  takeMinutes: () => void;
+  /**
+   * Add a step at the end and get its id. `from` is the text on the sheet, for when it is still a sample.
+   * With a language given it may become one with the step before, when that comes to the same.
+   */
+  add: (step: Omit<Step, "id">, from: string, language?: string) => string;
+  change: <T extends StepTool>(id: string, options: Partial<StepOptions[T]>) => void;
+  remove: (id: string) => void;
+  move: (id: string, by: -1 | 1) => void;
+  toggle: (id: string) => void;
+  /** Put a whole chain in place of the present one. */
+  setSteps: (steps: readonly Step[], from: string) => void;
+  startOver: () => void;
+  /** Everything off the desk and out of the storage of the browser, for good. */
+  forget: () => void;
+  undo: () => void;
+  redo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
+}
+
+const Context = createContext<Desk | null>(null);
+
+export function useDesk(): Desk {
+  const desk = useContext(Context);
+  if (!desk) throw new Error("useDesk needs a DeskProvider around it");
+  return desk;
+}
+
+/** Text boxes know one kind of line break only. */
+const even = (text: string) => ({ text: text.replace(/\r\n?/g, "\n"), crlf: text.includes("\r\n") });
+
+const untouched = (state: DeskState) => state.text === null && !state.minutes && state.other === null && !state.steps.length && !Object.keys(state.options).length;
+
+export function DeskProvider({ children }: { children: ReactNode }) {
+  const { value: state, set, undo, redo, canUndo, canRedo, reset } = useHistory<DeskState>(blank);
+  const [opened, setOpened] = useState<string | null>(null);
+  // Set by the first thing somebody does: a draft that is read later must not wipe it out.
+  const touched = useRef(false);
+
+  const draft = useMemo(() => (untouched(state) ? null : { state, opened }), [state, opened]);
+  const { savedAt, ready, forget } = useDraft(DRAFT, draft, (saved) => {
+    if (touched.current) return;
+    reset({ ...blank, ...saved.state, steps: soundSteps(saved.state.steps) });
+    setOpened(saved.opened);
+  });
+  // Undone back to an empty desk: nothing should come back on the next visit either.
+  const empty = draft === null;
+  useEffect(() => {
+    if (ready && empty && savedAt !== null) void forget();
+  }, [ready, empty, savedAt, forget]);
+
+  const change = useCallback(
+    (next: (now: DeskState) => DeskState, label?: string) => {
+      touched.current = true;
+      set(next, label);
+    },
+    [set],
+  );
+
+  const actions = useMemo(
+    () => ({
+      forget: () => {
+        touched.current = true;
+        reset(blank);
+        setOpened(null);
+        void forget();
+      },
+      edit: (id: string | null) => {
+        touched.current = true;
+        setOpened(id);
+      },
+      setOptions: <K extends keyof ToolOptions>(tool: K, options: Partial<ToolOptions[K]>, start?: ToolOptions[K]) =>
+        change((now) => {
+          const before: ToolOptions[K] = { ...defaultToolOptions[tool], ...(now.options[tool] ?? start) };
+          const same = (Object.keys(options) as (keyof ToolOptions[K])[]).every((key) => Object.is(before[key], options[key]));
+          return same ? now : { ...now, options: { ...now.options, [tool]: { ...before, ...options } } };
+        }, `options:${tool}:${Object.keys(options).join()}`),
+      type: (text: string, folded: number, other?: string) => change((now) => ({ ...now, text, steps: folded ? now.steps.slice(folded) : now.steps, other: now.other ?? other ?? null }), "typing"),
+      put: (text: string, name: string | null = null) => {
+        change((now) => ({ ...now, ...even(text), name, steps: [] }));
+        setOpened(null);
+      },
+      swap: (text: string, name: string | null = null) => change((now) => ({ ...now, ...even(text), name })),
+      setOther: (other: string | null, label?: string) => change((now) => ({ ...now, other: other === null ? null : even(other).text }), label),
+      compare: (text: string, other: string) => {
+        change((now) => ({ ...now, text, other, steps: [] }));
+        setOpened(null);
+      },
+      takeMinutes: () => change((now) => (now.text === null && !now.minutes ? { ...now, minutes: true } : now)),
+      add: (step: Omit<Step, "id">, from: string, language?: string) => {
+        const id = newId();
+        const added = { ...step, id } as Step;
+        change((now) => {
+          const text = now.text ?? from;
+          return { ...now, text, steps: language ? withStep(text, now.steps, added, language) : [...now.steps, added] };
+        });
+        return id;
+      },
+      change: <T extends StepTool>(id: string, options: Partial<StepOptions[T]>) =>
+        change(
+          (now) => ({ ...now, steps: now.steps.map((step) => (step.id === id ? ({ ...step, options: { ...step.options, ...options } } as unknown as Step) : step)) }),
+          `step:${id}:${Object.keys(options).join()}`,
+        ),
+      remove: (id: string) => change((now) => ({ ...now, steps: now.steps.filter((step) => step.id !== id) })),
+      move: (id: string, by: -1 | 1) =>
+        change((now) => {
+          const at = now.steps.findIndex((step) => step.id === id);
+          const to = at + by;
+          if (at < 0 || to < 0 || to >= now.steps.length) return now;
+          const steps = [...now.steps];
+          [steps[at], steps[to]] = [steps[to], steps[at]];
+          return { ...now, steps };
+        }),
+      toggle: (id: string) => change((now) => ({ ...now, steps: now.steps.map((step) => (step.id === id ? { ...step, off: !step.off } : step)) })),
+      setSteps: (steps: readonly Step[], from: string) => change((now) => ({ ...now, text: now.text ?? from, steps })),
+      startOver: () => {
+        change((now) => ({ ...blank, options: now.options }));
+        setOpened(null);
+      },
+    }),
+    [change, reset, forget],
+  );
+
+  const optionsOf = useCallback(<K extends keyof ToolOptions>(tool: K): ToolOptions[K] => ({ ...defaultToolOptions[tool], ...state.options[tool] }), [state.options]);
+  const editing = opened !== null && state.steps.some((step) => step.id === opened) ? opened : null;
+
+  useCommands([
+    { id: "undo", title: "Undo", group: "Edit", keys: "mod+z", run: undo, when: canUndo },
+    { id: "redo", title: "Redo", group: "Edit", keys: ["mod+shift+z", "mod+y"], run: redo, when: canRedo },
+  ]);
+
+  const desk = useMemo<Desk>(
+    () => ({ state, ready, savedAt, editing, optionsOf, undo, redo, canUndo, canRedo, ...actions }),
+    [state, ready, savedAt, editing, optionsOf, undo, redo, canUndo, canRedo, actions],
+  );
+  return <Context value={desk}>{children}</Context>;
+}
+
+/**
+ * The text that the chain starts from: the visitor's own, or a sample in the language of the page.
+ * Without a tool it is the sample of the front page.
+ */
+export function useBase(slug: ToolSlug | null, language: string): string {
+  const { state } = useDesk();
+  const { text, minutes } = state;
+  return useMemo(() => text ?? (minutes || slug === null ? pieClub(language) : sampleFor(slug, language)), [text, minutes, slug, language]);
+}

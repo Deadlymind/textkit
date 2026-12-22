@@ -49,21 +49,28 @@ const TITLE_ABBREVIATIONS = new Set(["mr", "mrs", "ms", "dr", "prof", "st", "jr"
 const WORD = /[\p{L}\p{N}][\p{L}\p{N}\p{M}'’]*/gu;
 const LETTER = /\p{L}/u;
 
-function upperFirst(word: string): string {
+/** Turkish, Azeri and Lithuanian have capitals of their own: i becomes İ. Everything else follows Unicode. */
+const upper = (text: string, language?: string) => (language ? text.toLocaleUpperCase(language) : text.toUpperCase());
+const lower = (text: string, language?: string) => (language ? text.toLocaleLowerCase(language) : text.toLowerCase());
+
+function upperFirst(word: string, language?: string): string {
+  if (language === "nl" && /^ij/i.test(word)) return `IJ${word.slice(2)}`;
   const first = [...word][0] ?? "";
-  return first.toUpperCase() + word.slice(first.length);
+  // Letters that become two, like ß and ﬁ, give Ss and Fi at the start of a word, not SS and FI.
+  const capital = upper(first, language);
+  return (capital.length > 1 && first.length === 1 ? capital[0] + lower(capital.slice(1), language) : capital) + word.slice(first.length);
 }
 
 /** True when the letters in `text` are (almost) all capitals, so its capitalisation carries no meaning. */
 function isShouting(text: string): boolean {
-  let upper = 0;
-  let lower = 0;
+  let capitals = 0;
+  let small = 0;
   for (const ch of text) {
     if (!LETTER.test(ch)) continue;
-    if (ch !== ch.toLowerCase()) upper += 1;
-    else if (ch !== ch.toUpperCase()) lower += 1;
+    if (ch !== ch.toLowerCase()) capitals += 1;
+    else if (ch !== ch.toUpperCase()) small += 1;
   }
-  return upper > 0 && lower <= upper * 0.1;
+  return capitals > 0 && small <= capitals * 0.1;
 }
 
 /**
@@ -71,7 +78,7 @@ function isShouting(text: string): boolean {
  * unless they open or close the line or follow a colon. Words that already carry capitals of
  * their own (iPhone, NASA) are left alone unless the whole line is in capitals.
  */
-export function toTitleCase(text: string): string {
+export function toTitleCase(text: string, language?: string): string {
   return splitLines(text)
     .map((line) => {
       const shouting = isShouting(line);
@@ -84,7 +91,7 @@ export function toTitleCase(text: string): string {
         const between = line.slice(cursor, at);
         out += between;
         cursor = at + word.length;
-        const lower = word.toLowerCase();
+        const small = lower(word, language);
         const hasOwnCapitals = !shouting && word.slice(1) !== word.slice(1).toLowerCase();
         const previous = i > 0 ? matches[i - 1][0].toLowerCase() : "";
         // "Mr. and Mrs.", "vs. the", "U.S. and": the full stop belongs to an abbreviation, not to the end of a clause.
@@ -92,8 +99,8 @@ export function toTitleCase(text: string): string {
         const opensClause = i === 0 || (!afterAbbreviation && /[:.!?—–]\s*["'“‘(]*$/.test(between));
         const isLast = i === matches.length - 1;
         if (hasOwnCapitals) out += word;
-        else if (SMALL_WORDS.has(lower) && !opensClause && !isLast) out += lower;
-        else out += upperFirst(lower);
+        else if (SMALL_WORDS.has(small) && !opensClause && !isLast) out += small;
+        else out += upperFirst(small, language);
       });
       return out + line.slice(cursor);
     })
@@ -101,7 +108,7 @@ export function toTitleCase(text: string): string {
 }
 
 /** Capital at the start of every sentence and for the word "I". Acronyms survive unless the text is all capitals. */
-export function toSentenceCase(text: string): string {
+export function toSentenceCase(text: string, language?: string): string {
   const shouting = isShouting(text);
   let startOfSentence = true;
   let out = "";
@@ -110,22 +117,23 @@ export function toSentenceCase(text: string): string {
     const word = m[0];
     const at = m.index ?? 0;
     const between = text.slice(cursor, at);
-    if (/[.!?…。！？]["'”’)\]]*\s+["'“‘(\[]*$|[\r\n]\s*$/.test(between)) startOfSentence = true;
+    if (/[.!?…।॥۔؟]["'”’»)\]]*\s+["'“‘„«(\[¿¡]*$|[。！？]|[\r\n]\s*["'“‘„«(\[¿¡]*$/.test(between)) startOfSentence = true;
     out += between;
     cursor = at + word.length;
-    const lower = word.toLowerCase();
-    const isAcronym = !shouting && word.length > 1 && word === word.toUpperCase() && word !== lower;
-    let next = isAcronym ? word : lower;
-    if (/^i(?:['’](?:m|ll|ve|d))?$/.test(lower)) next = upperFirst(lower);
-    if (startOfSentence) next = upperFirst(next);
+    const small = lower(word, language);
+    const isAcronym = !shouting && word.length > 1 && word === word.toUpperCase() && word !== small;
+    let next = isAcronym ? word : small;
+    // The English "I". In other languages a lone i is a word like any other.
+    if (/^i(?:['’](?:m|ll|ve|d))?$/.test(small) && (!language || language === "en" || small.length > 1)) next = upperFirst(small, language);
+    if (startOfSentence) next = upperFirst(next, language);
     out += next;
     startOfSentence = false;
   }
   return out + text.slice(cursor);
 }
 
-export function capitalizeWords(text: string): string {
-  return text.replace(WORD, (word) => upperFirst(word.toLowerCase()));
+export function capitalizeWords(text: string, language?: string): string {
+  return text.replace(WORD, (word) => upperFirst(lower(word, language), language));
 }
 
 /** Break an identifier or phrase into its words: "parseHTTPResponse_v2" → parse, HTTP, Response, v2. */
@@ -150,7 +158,7 @@ function perLine(text: string, join: (words: string[]) => string): string {
     .join("\n");
 }
 
-const capital = (w: string) => upperFirst(w.toLowerCase());
+const capitalWord = (w: string) => upperFirst(w.toLowerCase());
 
 export function toAlternatingCase(text: string): string {
   let i = 0;
@@ -173,22 +181,23 @@ export function toInverseCase(text: string): string {
   return out;
 }
 
-export function convertCase(text: string, id: CaseId): string {
+/** Names for programs (camelCase and the like) never depend on the language. */
+export function convertCase(text: string, id: CaseId, language?: string): string {
   switch (id) {
     case "upper":
-      return text.toUpperCase();
+      return upper(text, language);
     case "lower":
-      return text.toLowerCase();
+      return lower(text, language);
     case "title":
-      return toTitleCase(text);
+      return toTitleCase(text, language);
     case "sentence":
-      return toSentenceCase(text);
+      return toSentenceCase(text, language);
     case "capitalize":
-      return capitalizeWords(text);
+      return capitalizeWords(text, language);
     case "camel":
-      return perLine(text, (w) => w.map((x, i) => (i === 0 ? x.toLowerCase() : capital(x))).join(""));
+      return perLine(text, (w) => w.map((x, i) => (i === 0 ? x.toLowerCase() : capitalWord(x))).join(""));
     case "pascal":
-      return perLine(text, (w) => w.map(capital).join(""));
+      return perLine(text, (w) => w.map(capitalWord).join(""));
     case "snake":
       return perLine(text, (w) => w.map((x) => x.toLowerCase()).join("_"));
     case "kebab":

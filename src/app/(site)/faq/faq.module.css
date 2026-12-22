@@ -1,0 +1,86 @@
+.page {
+  padding-top: clamp(1rem, 2.4vw, 2.25rem);
+}
+.page h1 {
+  max-width: 11ch;
+  font-size: clamp(2.75rem, 7.4vw, 7rem);
+  font-weight: 850;
+  letter-spacing: -0.06em;
+  line-height: 0.93;
+}
+.page section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr);
+  gap: 1rem clamp(2rem, 5vw, 5rem);
+  margin-top: clamp(3rem, 6vw, 5rem);
+}
+.page h2 {
+  max-width: 12ch;
+  padding-top: 0.95rem;
+  font-size: clamp(1.5rem, 2.3vw, 2rem);
+  letter-spacing: -0.045em;
+}
+.page details {
+  border-top: 1.5px solid var(--pad);
+}
+.page section > div {
+  border-bottom: 1.5px solid var(--pad);
+}
+.page summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding-block: 1.05rem 0.85rem;
+  cursor: pointer;
+  font-size: clamp(1.2rem, 1.8vw, 1.5rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+  list-style: none;
+}
+.page summary::-webkit-details-marker {
+  display: none;
+}
+/* Plus and minus, drawn from two strokes */
+.page summary::after {
+  content: "";
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  background:
+    linear-gradient(var(--violet), var(--violet)) center / 100% 3px no-repeat,
+    linear-gradient(var(--violet), var(--violet)) center / 3px 100% no-repeat;
+  transition: background-size var(--calm) var(--ease);
+}
+.page details[open] summary::after {
+  background-size:
+    100% 3px,
+    3px 0;
+}
+.page summary:hover span {
+  color: var(--violet);
+}
+/* An open question is a highlighted one. */
+.page details[open] summary span {
+  color: var(--on-mark);
+  background: var(--mark);
+  padding: 0.14em 0.3em 0;
+  margin-inline: -0.3em;
+  border-radius: 0.14em 0.3em 0.18em 0.32em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.page details p {
+  max-width: 44rem;
+  padding-bottom: 1.75rem;
+}
+@media (max-width: 860px) {
+  .page section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .page h2 {
+    max-width: none;
+    padding-top: 0;
+  }
+}

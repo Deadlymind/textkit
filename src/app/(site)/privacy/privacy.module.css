@@ -1,0 +1,54 @@
+.page {
+  padding-top: clamp(1rem, 2.4vw, 2.25rem);
+}
+.page header {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 1.25rem 4rem;
+}
+.page h1 {
+  max-width: 11ch;
+  font-size: clamp(2.75rem, 7.4vw, 7rem);
+  font-weight: 850;
+  letter-spacing: -0.06em;
+  line-height: 0.93;
+}
+.page header p {
+  max-width: 30rem;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  align-items: start;
+  gap: 3rem clamp(2rem, 5vw, 5rem);
+  margin-top: clamp(3rem, 6vw, 5rem);
+}
+.kept {
+  position: sticky;
+  top: 1.5rem;
+}
+.sections {
+  display: grid;
+  gap: 2.5rem;
+}
+.sections section {
+  display: grid;
+  gap: 0.7rem;
+}
+.sections h2 {
+  font-size: clamp(1.4rem, 2vw, 1.75rem);
+  letter-spacing: -0.045em;
+}
+.sections p {
+  max-width: 44rem;
+}
+@media (max-width: 960px) {
+  .page header,
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kept {
+    position: static;
+  }
+}

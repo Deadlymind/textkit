@@ -1,6 +1,6 @@
 import { removeAccents } from "./clean";
-import { isStopWord } from "./count";
 import { createRandom, splitLines } from "./segment";
+import { stopWords } from "./stopwords";
 
 const LOREM_WORDS = (
   "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna " +
@@ -99,8 +99,19 @@ export interface SlugOptions {
 
 export const defaultSlugOptions: SlugOptions = { separator: "-", lowercase: true, asciiOnly: false, removeStopWords: false, maxLength: 0 };
 
+const plain = new Map<string, ReadonlySet<string>>();
+/** The common words the way they look in a slug: "don't" is "dont" and "für" is "fur" there. */
+function plainStopWords(language: string): ReadonlySet<string> {
+  let words = plain.get(language);
+  if (!words) {
+    words = new Set([...stopWords(language)].map((word) => removeAccents(word).replace(/'/g, "")));
+    plain.set(language, words);
+  }
+  return words;
+}
+
 /** "Crème Brûlée: A 10-Minute Guide!" → "creme-brulee-a-10-minute-guide". */
-export function slugify(title: string, options: SlugOptions = defaultSlugOptions): string {
+export function slugify(title: string, options: SlugOptions = defaultSlugOptions, language = "en"): string {
   let text = removeAccents(title)
     .replace(/['’`´]/g, "")
     .replace(/&/g, " and ")
@@ -110,7 +121,8 @@ export function slugify(title: string, options: SlugOptions = defaultSlugOptions
   if (options.lowercase) text = text.toLowerCase();
   let words = text.split(options.asciiOnly ? /[^A-Za-z0-9]+/ : /[^\p{L}\p{N}\p{M}]+/u).filter(Boolean);
   if (options.removeStopWords) {
-    const kept = words.filter((w) => !isStopWord(w));
+    const small = plainStopWords(language);
+    const kept = words.filter((w) => !small.has(w.toLowerCase()));
     if (kept.length > 0) words = kept;
   }
   let slug = words.join(options.separator);
@@ -126,9 +138,9 @@ export function slugify(title: string, options: SlugOptions = defaultSlugOptions
 }
 
 /** One slug per line of input; blank lines stay blank. */
-export function slugifyLines(text: string, options: SlugOptions): string {
+export function slugifyLines(text: string, options: SlugOptions, language = "en"): string {
   return splitLines(text)
-    .map((line) => (line.trim() ? slugify(line, options) : ""))
+    .map((line) => (line.trim() ? slugify(line, options, language) : ""))
     .join("\n");
 }
 

@@ -62,6 +62,11 @@ describe("removeDuplicateLines", () => {
     expect(removeDuplicateLines(lines, { ignoreCase: true, ignoreWhitespace: true })).toEqual(["Apple", "Pear"]);
   });
 
+  it("keeps the blank lines between paragraphs", () => {
+    expect(removeDuplicateLines(["a", "", "b", "", "a"])).toEqual(["a", "", "b", ""]);
+    expect(removeDuplicateLines(["a", "", "b", "", "a"], { keep: "last" })).toEqual(["", "b", "", "a"]);
+  });
+
   it("can keep the last copy", () => {
     expect(removeDuplicateLines(["a", "b", "a", "c"], { keep: "last" })).toEqual(["b", "a", "c"]);
   });
@@ -92,6 +97,16 @@ describe("processLines", () => {
     expect(run("a\nb", { number: true }).output).toBe("1. a\n2. b");
     expect(numberLines(Array.from({ length: 10 }, () => "x"), 1, ") ", true)[0]).toBe("01) x");
     expect(run("a\nb", { number: true, numberStart: 5, numberSeparator: "\\t" }).output).toBe("5\ta\n6\tb");
+  });
+
+  it("puts the sign of a negative number before the zeros", () => {
+    expect(numberLines(["a", "b", "c"], -1, " ", true)).toEqual(["-1 a", "0 b", "1 c"]);
+    expect(numberLines(Array.from({ length: 12 }, () => "x"), -1, " ", true)[0]).toBe("-01 x");
+  });
+
+  it("sorts by the rules of the chosen language", () => {
+    expect(processLines("ö\nz\no", { ...defaultLineOptions, sortBy: "alpha" }, "de").output).toBe("o\nö\nz");
+    expect(processLines("ö\nz\no", { ...defaultLineOptions, sortBy: "alpha" }, "sv").output).toBe("o\nz\nö");
   });
 
   it("reverses the order", () => {

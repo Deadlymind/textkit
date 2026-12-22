@@ -228,13 +228,20 @@ function collapseParts(parts: DiffPart[]): DiffPart[] {
   return parts.flatMap((part, i): DiffPart[] => {
     const text = part.a ?? "";
     if (part.t !== 0 || text.length <= CONTEXT_CHARS * 3) return [part];
-    const head = i === 0 ? "" : text.slice(0, CONTEXT_CHARS);
-    const tail = i === parts.length - 1 ? "" : text.slice(text.length - CONTEXT_CHARS);
-    const hidden = text.length - head.length - tail.length;
+    const first = i === 0 ? 0 : CONTEXT_CHARS;
+    const last = i === parts.length - 1 ? 0 : CONTEXT_CHARS;
+    const hidden = text.length - first - last;
+    // With case or spacing ignored the changed text may spell the same stretch differently: keep its own spelling.
+    const piece = (from: number, to?: number): DiffPart => {
+      const cut = (whole: string) => (to === undefined ? whole.slice(whole.length - from) : whole.slice(from, to));
+      const a = cut(text);
+      const b = part.b === undefined ? a : cut(part.b);
+      return a === b ? { t: 0, a } : { t: 0, a, b };
+    };
     const out: DiffPart[] = [];
-    if (head) out.push({ t: 0, a: head });
+    if (first) out.push(piece(0, first));
     out.push({ t: 0, hiddenCharacters: hidden, a: `\n⋯ ${hidden.toLocaleString("en-US")} unchanged characters ⋯\n` });
-    if (tail) out.push({ t: 0, a: tail });
+    if (last) out.push(piece(last));
     return out;
   });
 }

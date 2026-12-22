@@ -1,0 +1,199 @@
+.band {
+  --band: #221a44;
+  --band-ink: #ede9ff;
+  --band-muted: #c3b8ee;
+  margin-top: clamp(4.5rem, 9vw, 8.5rem);
+  background: var(--band);
+  color: var(--band-ink);
+}
+:global(html.dark) .band {
+  --band: #32266a;
+}
+.inside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 26rem);
+  align-items: center;
+  gap: 2.5rem clamp(2rem, 6vw, 6rem);
+  padding-block: clamp(3rem, 6vw, 5.5rem);
+}
+.text {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+.text h2 {
+  max-width: 15ch;
+  font-size: clamp(2.1rem, 4.6vw, 4.25rem);
+  letter-spacing: -0.05em;
+  line-height: 0.98;
+}
+.text > p {
+  max-width: 34rem;
+  min-height: 4.7em;
+  color: var(--band-muted);
+}
+.choices {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+}
+/* The letters of an address bar, not ours: here the false letters look exactly like the right ones. */
+.address {
+  max-width: 100%;
+  padding: 0.28em 0.5em 0.3em;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  color: #221a44;
+  font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: clamp(1.7rem, 4.1vw, 3.35rem);
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.15;
+  text-align: start;
+  transition: background-color var(--quick) var(--ease);
+}
+.address:hover {
+  background: #e4ddff;
+}
+.address:focus-visible {
+  outline-color: #b9f24a;
+}
+.address span {
+  position: relative;
+}
+.address span[data-seen] {
+  box-shadow: 0 0.09em 0 0 #5637cc;
+}
+.address[data-state="fake"] {
+  background: #cfc4f6;
+}
+.address span[data-flaw] {
+  background: #b9f24a;
+  box-shadow: 0 0 0 0.06em #b9f24a;
+}
+.address span[data-flaw]::after {
+  content: "";
+  position: absolute;
+  inset-block: -0.08em;
+  inset-inline-start: 50%;
+  translate: -50% 0;
+  z-index: -1;
+  width: 0.16em;
+  background: #b9f24a;
+}
+.address[data-state] {
+  isolation: isolate;
+}
+.after {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.4rem;
+}
+.after > * {
+  --ink: #221a44;
+  --sheet: #fff;
+  --violet: #5637cc;
+  --violet-deep: #41279f;
+  --on-violet: #fff;
+  --edge: #fff;
+}
+.after > a[class*="main"] {
+  --violet: #b9a8ff;
+  --violet-deep: #d4c9ff;
+  --on-violet: #17122e;
+}
+
+/* The glass */
+.figure {
+  display: grid;
+  justify-items: center;
+  gap: 2.25rem;
+}
+.glass {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(21rem, 78vw);
+  aspect-ratio: 1;
+  border: 14px solid #7d5ff0;
+  border-radius: 50%;
+  background: #fff;
+  color: #221a44;
+}
+/* The handle */
+.glass::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-block-start: 83%;
+  inset-inline-start: 81%;
+  width: 38%;
+  height: 30px;
+  background: #7d5ff0;
+  transform: rotate(45deg);
+  transform-origin: 0 50%;
+}
+.figure {
+  isolation: isolate;
+}
+.glass > span {
+  font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+  font-size: min(15rem, 56vw);
+  line-height: 1;
+  transform: translateY(-4%);
+}
+.glass[data-flaw] {
+  background: #b9f24a;
+}
+/* Nothing to see is what there is to see. */
+.glass > span[data-empty] {
+  width: 0;
+  height: 62%;
+  border-inline-start: 4px dashed #5637cc;
+  transform: none;
+}
+.figure figcaption {
+  display: grid;
+  gap: 0.1rem;
+  min-height: 4.2rem;
+  text-align: center;
+}
+.figure strong {
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.figure figcaption > span {
+  color: var(--band-muted);
+}
+
+@media (max-width: 860px) {
+  .inside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .figure {
+    grid-template-columns: auto minmax(0, 1fr);
+    justify-items: start;
+    align-items: center;
+    gap: 2.2rem;
+  }
+  .figure figcaption {
+    text-align: start;
+  }
+  .glass {
+    width: 9rem;
+    border-width: 8px;
+  }
+  .glass::after {
+    height: 16px;
+  }
+  .glass > span {
+    font-size: 6.5rem;
+  }
+  .text > p {
+    min-height: 0;
+  }
+}

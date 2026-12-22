@@ -1,17 +1,17 @@
 import type { MetadataRoute } from "next";
+import { appManifest } from "@/kit/manifest";
 import { siteConfig } from "@/lib/site";
 
 export const dynamic = "force-static";
 
 export default function manifest(): MetadataRoute.Manifest {
-  return {
-    name: `${siteConfig.name} — ${siteConfig.tagline}`,
-    short_name: siteConfig.name,
+  return appManifest("textkit", {
     description: siteConfig.description,
-    start_url: "/tools/",
-    display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#0c7c92",
-    icons: [{ src: "/icon.svg", sizes: "any", type: "image/svg+xml" }],
-  };
+    themeColor: "#e4ddff",
+    backgroundColor: "#e4ddff",
+    shortcuts: [
+      { name: "Recipes", url: "/recipes/" },
+      { name: "Word and character counter", url: "/tools/word-counter/" },
+    ],
+  });
 }

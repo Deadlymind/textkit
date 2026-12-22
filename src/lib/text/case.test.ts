@@ -49,6 +49,27 @@ describe("title case", () => {
   });
 });
 
+describe("languages", () => {
+  it("gives a Turkish i its dot", () => {
+    expect(convertCase("istanbul ılık", "upper", "tr")).toBe("İSTANBUL ILIK");
+    expect(convertCase("iyi bir gün", "title", "tr")).toBe("İyi Bir Gün");
+    expect(convertCase("istanbul", "upper", "en")).toBe("ISTANBUL");
+  });
+
+  it("capitalises both letters of a Dutch ij", () => {
+    expect(convertCase("ijs en ijzer", "capitalize", "nl")).toBe("IJs En IJzer");
+  });
+
+  it("starts sentences after the marks of other scripts and after opening quotes", () => {
+    expect(toSentenceCase("¿qué tal? «bien», dijo. ¡vale!", "es")).toBe("¿Qué tal? «Bien», dijo. ¡Vale!");
+    expect(toSentenceCase("first line\n“second” line")).toBe("First line\n“Second” line");
+  });
+
+  it("names for programs do not depend on the language", () => {
+    expect(convertCase("item id", "constant", "tr")).toBe("ITEM_ID");
+  });
+});
+
 describe("sentence case", () => {
   it("capitalises the first word of each sentence", () => {
     expect(toSentenceCase("hello WORLD. this is fine! is it? yes")).toBe("Hello WORLD. This is fine! Is it? Yes");

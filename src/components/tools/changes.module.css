@@ -1,0 +1,42 @@
+.changes {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: 1.5rem 1.6rem 2rem;
+  background: var(--sheet);
+  box-shadow: 0 0 0 1px var(--sheet-line);
+  line-height: 1.68;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  scrollbar-color: var(--pad) transparent;
+}
+.changes :is(ins, del) {
+  padding-block: 0.2em 0.08em;
+  border-radius: 0.14em 0.3em 0.18em 0.32em;
+  text-decoration: none;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.changes ins {
+  background: var(--mark);
+  color: var(--on-mark);
+}
+.changes del {
+  background: var(--gone);
+  color: var(--on-gone);
+  text-decoration: line-through 0.08em;
+}
+.skip {
+  display: block;
+  margin-block: 0.6rem;
+  padding-block: 0.25rem;
+  border-block: 1.5px dashed var(--pad);
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+.note {
+  padding: 1.5rem 1.6rem;
+  background: var(--sheet);
+  box-shadow: 0 0 0 1px var(--sheet-line);
+}

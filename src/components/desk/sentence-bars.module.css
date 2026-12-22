@@ -1,0 +1,49 @@
+.bars {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  height: 15rem;
+  border-bottom: 3px solid var(--ink);
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.bars > span:not(.limit) {
+  flex: 1 1 0;
+  display: flex;
+  align-items: end;
+  min-width: 0;
+  padding-inline: clamp(0.5px, 0.3vw, 5px);
+}
+.bars i {
+  width: 100%;
+  background: var(--pad);
+  transition:
+    block-size var(--calm) var(--ease),
+    background-color var(--quick) var(--ease);
+}
+.bars [data-long] i {
+  background: var(--edge);
+}
+.bars [data-at] i {
+  background: var(--violet);
+}
+.bars:focus-visible {
+  outline-offset: 4px;
+}
+/* Where a sentence starts to be a long one */
+.limit {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 2px dashed var(--ink);
+  pointer-events: none;
+}
+.limit > span {
+  position: absolute;
+  inset-block-end: 0.1rem;
+  inset-inline-end: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1;
+}

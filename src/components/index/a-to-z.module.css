@@ -1,0 +1,112 @@
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-top: clamp(1.5rem, 3vw, 2.75rem);
+  border-bottom: 3px solid var(--ink);
+}
+.search svg {
+  color: var(--violet);
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 4.25rem;
+  padding: 0.75rem 0.75rem 0.35rem;
+  border: 0;
+  background: none;
+  font-size: clamp(1.35rem, 2.6vw, 2.15rem);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  outline: none;
+}
+.search input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.search:focus-within {
+  border-color: var(--violet);
+}
+
+/* A page out of the back of a book: letters in the margin, words beside them. */
+.letters {
+  columns: 3 19rem;
+  column-gap: clamp(2rem, 4vw, 4rem);
+  margin-top: 2.5rem;
+}
+.letters section {
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1fr);
+  margin-bottom: 1.75rem;
+}
+.letters section:not(:has(h2)) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.letters h2 {
+  font-size: 2.6rem;
+  font-weight: 850;
+  letter-spacing: -0.06em;
+  line-height: 1;
+  color: var(--violet);
+}
+.letters li,
+.found li {
+  break-inside: avoid;
+}
+.letters a,
+.found a {
+  display: block;
+  padding-block: 0.34rem 0.22rem;
+  line-height: 1.35;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.letters a > span,
+.found a > span {
+  font-weight: 550;
+}
+.letters small,
+.found small {
+  margin-inline-start: 0.35rem;
+  color: var(--muted);
+  font-size: 0.9063rem;
+}
+.letters a:hover > span,
+.found a:hover > span {
+  color: var(--violet);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+[data-main] a > span {
+  display: inline-block;
+  font-size: 1.3125rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+}
+[data-main] small {
+  display: block;
+  margin: 0.05rem 0 0.35rem;
+  line-height: 1.4;
+}
+.found {
+  margin-top: 1.5rem;
+}
+.found p {
+  color: var(--muted);
+}
+.found ul {
+  max-width: 46rem;
+  margin-top: 0.8rem;
+}
+.found li:first-child a {
+  margin-inline: -0.8rem;
+  padding-inline: 0.8rem;
+  background: var(--sheet);
+}
+.found li a {
+  padding-block: 0.6rem 0.45rem;
+}
+.found li + li {
+  border-top: 1px solid var(--pad);
+}

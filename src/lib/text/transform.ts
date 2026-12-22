@@ -82,14 +82,17 @@ function truncateOne(text: string, options: TruncateOptions): string {
   if (text.length <= limit) return text;
   const graphemes = splitGraphemes(text);
   if (graphemes.length <= limit) return text;
-  const room = Math.max(0, limit - (options.countEllipsis ? countGraphemes(options.ellipsis) : 0));
+  // An ending that is longer than the whole allowance is left out: the limit is a promise.
+  const counted = options.countEllipsis ? countGraphemes(options.ellipsis) : 0;
+  const ending = counted > limit ? "" : options.ellipsis;
+  const room = ending ? limit - counted : limit;
   let cut = graphemes.slice(0, room).join("");
   if (options.wordBoundary && room < graphemes.length && /\S/.test(graphemes[room]) && /\S$/.test(cut)) {
     // The cut landed inside a word: back up to the previous gap, unless that would leave nothing.
     const boundary = cut.search(/\s+\S*$/);
     if (boundary > 0) cut = cut.slice(0, boundary);
   }
-  return cut.trimEnd() + options.ellipsis;
+  return cut.trimEnd() + ending;
 }
 
 export function truncateText(text: string, options: TruncateOptions): string {

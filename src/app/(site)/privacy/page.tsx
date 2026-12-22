@@ -1,20 +1,19 @@
 import type { Metadata } from "next";
-import { ShieldCheck } from "lucide-react";
+import { LastChanged, StoredWork } from "@/components/pages/stored-work";
+import { siteConfig, socialImage } from "@/lib/site";
+import s from "./privacy.module.css";
+
+const title = "Privacy policy";
+const description = "TextKit processes your text entirely in your browser. No uploads, no accounts, no database and no tracking.";
 
 export const metadata: Metadata = {
-  title: "Privacy policy",
-  description:
-    "TextKit processes your text entirely in your browser. No uploads, no accounts, no database and no tracking.",
+  title,
+  description,
   alternates: { canonical: "/privacy/" },
+  openGraph: { type: "website", siteName: siteConfig.name, title: `${title} · ${siteConfig.name}`, description, url: "/privacy/", images: [socialImage] },
 };
 
 const sections: { title: string; body: string[] }[] = [
-  {
-    title: "The short version",
-    body: [
-      "TextKit never receives your text. Everything you type, paste or open is processed by code running inside your own browser tab. There are no servers that handle text, no database and no user accounts.",
-    ],
-  },
   {
     title: "What happens to your text",
     body: [
@@ -30,29 +29,27 @@ const sections: { title: string; body: string[] }[] = [
     ],
   },
   {
-    title: "Cookies and browser storage",
+    title: "What your browser keeps",
     body: [
-      "TextKit does not use tracking or advertising cookies. Your light or dark theme preference is saved in your browser's local storage.",
-      "So that a reload or a move between tools does not lose your work, the text you are working on is kept in your browser's session storage. Session storage belongs to a single tab, is never sent over the network, and is cleared when you close the tab. Texts longer than 500,000 characters are kept in memory only. Use Clear on any input box to remove the text straight away.",
+      "So that a reload loses nothing, your current work and your preferences stay in this browser's storage: the text on your desk with its steps, the options of the tools, your recipes, your favourites, and the language and theme you chose. None of it is sent over the network, and another browser or another device knows nothing about it.",
+      "“Clear saved work” removes the text, the recipes and the favourites at once. Deleting the site data of this page in your browser's settings removes the rest as well. In a private window nothing outlives the window. TextKit does not use cookies.",
     ],
+  },
+  {
+    title: "Sending a text to another Loadout app",
+    body: ["“Send to…” opens another app of the Loadout family in a new tab and hands it your text directly, from one tab of your browser to the other. It does not pass through a server, and it only happens when you press the button."],
   },
   {
     title: "Clipboard access",
-    body: [
-      "Pasting with Ctrl+V or ⌘V only gives TextKit what you paste. The Paste button asks your browser for permission to read the clipboard when you press it; the clipboard is never read in the background.",
-    ],
+    body: ["Pasting with Ctrl+V or ⌘V only gives TextKit what you paste. The Paste button asks your browser for permission to read the clipboard when you press it; the clipboard is never read in the background."],
   },
   {
     title: "Third parties",
-    body: [
-      "No third-party analytics, advertising or tracking scripts are loaded. The tools use only code that is bundled with the site and runs locally, and the fonts are served from the same site rather than from a font service.",
-    ],
+    body: ["No third-party analytics, advertising or tracking scripts are loaded. The tools use only code that is bundled with the site and runs locally, and the fonts are served from the same site rather than from a font service."],
   },
   {
     title: "Working offline",
-    body: [
-      "Once a tool page has loaded you can disconnect from the internet and keep working. This is a simple way to check that nothing is sent anywhere.",
-    ],
+    body: ["On your first visit the browser keeps a copy of the app itself, so that it opens without a connection. You can disconnect from the internet and keep working. This is a simple way to check that nothing is sent anywhere."],
   },
   {
     title: "Changes to this policy",
@@ -62,28 +59,26 @@ const sections: { title: string; body: string[] }[] = [
 
 export default function PrivacyPage() {
   return (
-    <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-24">
-      <p className="font-mono text-sm font-medium text-brand">Privacy</p>
-      <h1 className="mt-2 text-5xl tracking-tight sm:text-6xl">Privacy policy</h1>
-      <p className="mt-3 text-sm text-muted-foreground">Last updated: December 18, 2026</p>
-      <div className="mt-8 flex items-start gap-3 rounded-2xl border border-brand/30 bg-brand-soft/60 p-5">
-        <ShieldCheck className="mt-0.5 size-5 shrink-0 text-brand" />
-        <p className="text-[15px]">
-          <strong>Your text stays on your device.</strong> TextKit has no backend: it cannot see, store or share what you
-          write.
-        </p>
-      </div>
-      <div className="mt-10 space-y-10">
-        {sections.map((s) => (
-          <section key={s.title}>
-            <h2 className="text-3xl tracking-tight">{s.title}</h2>
-            <div className="mt-3 space-y-3 leading-relaxed text-muted-foreground">
-              {s.body.map((p) => (
-                <p key={p}>{p}</p>
+    <div className={`${s.page} wrap`}>
+      <header>
+        <h1>Your text never leaves your device.</h1>
+        <p>TextKit has no server that could receive it. Everything you type, paste or open is worked on by code inside this browser tab. There are no accounts, no database and no tracking.</p>
+      </header>
+      <div className={s.columns}>
+        <div className={s.kept}>
+          <StoredWork />
+        </div>
+        <div className={s.sections}>
+          {sections.map((section) => (
+            <section key={section.title}>
+              <h2>{section.title}</h2>
+              {section.body.map((paragraph) => (
+                <p key={paragraph}>{paragraph}</p>
               ))}
-            </div>
-          </section>
-        ))}
+            </section>
+          ))}
+          <LastChanged date="2026-12-22" />
+        </div>
       </div>
     </div>
   );

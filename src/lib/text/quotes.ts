@@ -1,0 +1,97 @@
+/** Quotation marks: every curly kind to straight ones, or straight ones to those of the language. */
+
+/** [opening, closing, opening inside, closing inside] */
+type Marks = readonly [string, string, string, string];
+
+const ENGLISH: Marks = ["“", "”", "‘", "’"];
+const STYLES: Record<string, Marks> = {
+  en: ENGLISH,
+  de: ["„", "“", "‚", "‘"],
+  fr: ["«\u00a0", "\u00a0»", "“", "”"],
+  es: ["«", "»", "“", "”"],
+  it: ["«", "»", "“", "”"],
+  pl: ["„", "”", "«", "»"],
+  ru: ["«", "»", "„", "“"],
+  uk: ["«", "»", "„", "“"],
+  ar: ["«", "»", "“", "”"],
+};
+
+const SINGLE = "‘’‚‛′‹›´";
+/** Not the backtick: it marks code, as in `npm i`. French marks lose the gap inside them as well. */
+const CURLY = /(?<=^|[\s([{—–-])«[ \u00a0\u202f]|[ \u00a0\u202f]»(?=$|[\s)\]}.,;:!?…—–-])|[‘’‚‛′‹›´“”„‟″«»]/gmu;
+
+export function normalizeQuotes(text: string): { text: string; count: number } {
+  let count = 0;
+  const out = text.replace(CURLY, (mark) => {
+    count += 1;
+    return SINGLE.includes(mark) ? "'" : '"';
+  });
+  return { text: out, count };
+}
+
+/** Where the marks are that `normalizeQuotes` would change. */
+export function curlyQuotes(text: string, limit = Infinity): { from: number; to: number }[] {
+  const places: { from: number; to: number }[] = [];
+  CURLY.lastIndex = 0;
+  for (let match = CURLY.exec(text); match && places.length < limit; match = CURLY.exec(text)) places.push({ from: match.index, to: match.index + match[0].length });
+  return places;
+}
+
+const LETTER = /[\p{L}\p{N}]/u;
+const BEFORE_OPENING = /[\s([{—–\-/“„«‘‚]/u;
+/** Words that begin with an apostrophe: 'tis, 'em, 's avonds, rock 'n' roll. */
+const CLIPPED = /^(?:tis|twas|twere|em|til|till|cause|bout|round|n|s|t|k|ns)(?![\p{L}\p{N}])/iu;
+
+/** Straight quotes become the curly ones of the language, apostrophes included. Feet, inches and code marks stay. */
+export function curlQuotes(text: string, language = "en"): { text: string; count: number } {
+  const [open, close, openInside, closeInside] = STYLES[language] ?? ENGLISH;
+  let count = 0;
+  let double = false;
+  let single = false;
+  let out = "";
+  for (let i = 0; i < text.length; i++) {
+    const mark = text[i];
+    if (mark === "\n" && text[i + 1] === "\n") {
+      // A quotation that was never closed does not turn the rest of the text around.
+      double = false;
+      single = false;
+    }
+    if (mark !== '"' && mark !== "'") {
+      out += mark;
+      continue;
+    }
+    const before = i === 0 ? " " : text[i - 1];
+    const after = text[i + 1] ?? " ";
+    let to: string;
+    if (mark === '"') {
+      if (/\d/.test(before) && !double) to = mark;
+      else if (!double && (BEFORE_OPENING.test(before) || before === "'") && /\S/.test(after)) {
+        double = true;
+        to = open;
+      } else {
+        double = false;
+        to = close;
+      }
+    } else if (LETTER.test(before)) {
+      const closing = single && !LETTER.test(after);
+      // 6' and 5'10" are feet and inches.
+      if (/\d/.test(before) && !closing && (/\d/.test(after) || !LETTER.test(after))) to = mark;
+      else to = closing ? closeInside : "’";
+      if (closing) single = false;
+    } else if (LETTER.test(after)) {
+      const rest = text.slice(i + 1, i + 200).split("\n", 1)[0];
+      const closes = /['’](?![\p{L}\p{N}])/u.test(rest);
+      if (/\d/.test(after) || CLIPPED.test(rest) || !closes) to = "’";
+      else {
+        single = true;
+        to = openInside;
+      }
+    } else if (single) {
+      single = false;
+      to = closeInside;
+    } else to = before === " " && after === " " ? mark : "’";
+    if (to !== mark) count += 1;
+    out += to;
+  }
+  return { text: out, count };
+}

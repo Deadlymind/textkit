@@ -1,0 +1,421 @@
+/* Buttons */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.9rem;
+  border: 1.5px solid transparent;
+  border-radius: 3px;
+  background: none;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-align: center;
+  text-decoration: none;
+  transition:
+    background-color var(--quick) var(--ease),
+    color var(--quick) var(--ease),
+    border-color var(--quick) var(--ease);
+}
+/* Epilogue sits high in its line. Newer browsers cut the line to the letters, older ones get a nudge. */
+.label {
+  min-width: 0;
+  padding-top: 0.12em;
+}
+@supports (text-box: trim-both cap alphabetic) {
+  .label {
+    padding-top: 0;
+    text-box: trim-both cap alphabetic;
+  }
+}
+.button:disabled {
+  opacity: 0.55;
+}
+.main {
+  background: var(--violet);
+  color: var(--on-violet);
+}
+.main:hover:not(:disabled) {
+  background: var(--violet-deep);
+}
+.plain {
+  background: var(--sheet);
+  border-color: var(--edge);
+}
+.plain:hover:not(:disabled),
+.plain:has(+ :popover-open) {
+  border-color: var(--violet);
+  color: var(--violet);
+}
+.quiet {
+  padding-inline: 0.6rem;
+}
+.quiet:hover:not(:disabled),
+.quiet:has(+ :popover-open) {
+  background: color-mix(in srgb, var(--violet) 14%, transparent);
+}
+.bare {
+  width: 2.5rem;
+  padding: 0;
+}
+.chip {
+  justify-content: start;
+  text-align: start;
+}
+.caret {
+  margin-inline: -0.2rem -0.3rem;
+  opacity: 0.75;
+}
+.button:has(+ :popover-open) .caret {
+  transform: scaleY(-1);
+}
+
+/* Fields */
+.group {
+  display: grid;
+  gap: 0.35rem;
+}
+.group > legend {
+  margin-bottom: 0.4rem;
+  font-size: 0.9375rem;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+}
+.name {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.hint {
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.wrong {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--alarm);
+  overflow-wrap: anywhere;
+}
+.check label {
+  display: flex;
+  align-items: start;
+  gap: 0.65rem;
+  padding-block: 0.32rem;
+  cursor: pointer;
+  font-size: 0.9688rem;
+  line-height: 1.4;
+}
+.did {
+  margin-inline-start: auto;
+  padding-inline: 0.4rem 0.1rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.check > .hint {
+  padding-inline-start: 1.9rem;
+  margin-bottom: 0.3rem;
+}
+.check[data-off] {
+  color: var(--muted);
+}
+.check[data-off] label {
+  cursor: not-allowed;
+}
+.check input,
+.field input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0.02rem 0 0;
+  border: 1.75px solid var(--edge);
+  border-radius: 3px;
+  background: var(--sheet);
+  cursor: inherit;
+  transition: background-color var(--quick) var(--ease);
+}
+.check input::after {
+  content: "";
+  width: 0.36rem;
+  height: 0.66rem;
+  margin-top: -0.14rem;
+  border: solid var(--on-violet);
+  border-width: 0 0.15rem 0.15rem 0;
+  transform: rotate(45deg) scale(0);
+  transition: transform var(--quick) var(--ease);
+}
+.check input:checked {
+  background: var(--violet);
+  border-color: var(--violet);
+}
+.check input:checked::after {
+  transform: rotate(45deg);
+}
+.check input:disabled {
+  background: var(--well);
+}
+.nested {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.35rem 0 0.7rem;
+  margin-inline-start: 0.6rem;
+  padding-inline-start: 1.2rem;
+  border-inline-start: 2px solid var(--pad);
+}
+.choice {
+  display: grid;
+  gap: 0.4rem;
+}
+.choice > legend:not(:global(.sr)) {
+  margin-bottom: 0.4rem;
+}
+.segments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.segment {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1 1 auto;
+  min-width: 2.6rem;
+  min-height: 2.35rem;
+  padding: 0.35rem 0.65rem;
+  border: 1.5px solid var(--edge);
+  border-radius: 3px;
+  background: var(--sheet);
+  font-size: 0.9063rem;
+  font-weight: 550;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    background-color var(--quick) var(--ease),
+    color var(--quick) var(--ease);
+}
+.segment input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.segment:hover {
+  border-color: var(--violet);
+}
+.segment:has(:checked) {
+  background: var(--violet);
+  border-color: var(--violet);
+  color: var(--on-violet);
+  font-weight: 650;
+}
+.segment:has(:focus-visible) {
+  outline: 3px solid var(--violet);
+  outline-offset: 2px;
+}
+.choice[data-stacked] .segments {
+  display: grid;
+}
+.choice[data-stacked] .segment {
+  justify-items: start;
+  text-align: start;
+}
+.field {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.field :is(input, select) {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 0.42rem 0.7rem 0.32rem;
+  border: 1.5px solid var(--edge);
+  border-radius: 3px;
+  background: var(--sheet);
+  color: var(--ink);
+  font-size: 0.9688rem;
+}
+.field select {
+  padding-inline-end: 0.4rem;
+}
+.field input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.field input[data-even] {
+  font-family: var(--even);
+  font-size: 0.9063rem;
+}
+.field :is(input, select):hover {
+  border-color: var(--violet);
+}
+.field [aria-invalid] {
+  border-color: var(--alarm);
+}
+.number {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.number input {
+  max-width: 9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The sheet that opens beside a button */
+.menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: max-content;
+  min-width: 13rem;
+  max-width: min(24rem, calc(100vw - 16px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.4rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background: var(--sheet);
+  color: var(--ink);
+  font-size: 0.9688rem;
+  line-height: 1.35;
+  box-shadow: 6px 6px 0 var(--pad);
+}
+.menu:popover-open {
+  animation: drop var(--quick) var(--ease);
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.menu :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.7rem 0.4rem;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 550;
+  text-align: start;
+  text-decoration: none;
+}
+.menu :is(a, button):hover:not(:disabled),
+.menu :is(a, button):focus-visible {
+  background: var(--well);
+}
+.menu :is(a, button):focus-visible {
+  outline-offset: -2px;
+}
+.menu :is(a, button):disabled {
+  color: var(--muted);
+}
+.menu hr {
+  height: 1.5px;
+  margin: 0.4rem 0;
+  border: 0;
+  background: var(--sheet-line);
+}
+.menu > p {
+  max-width: 19rem;
+  padding: 0.45rem 0.7rem 0.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* Dialogs */
+.dialog {
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: min(46rem, calc(100dvh - 3rem));
+  margin: auto;
+  padding: 0;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background: var(--sheet);
+  color: var(--ink);
+  box-shadow: 10px 10px 0 var(--pad);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.dialog[data-wide] {
+  width: min(56rem, calc(100vw - 2rem));
+}
+.dialog::backdrop {
+  background: rgb(23 18 46 / 0.55);
+}
+.dialog[open] {
+  animation: drop var(--calm) var(--ease);
+}
+.dialogInside {
+  display: grid;
+  gap: 1.1rem;
+  padding: 1.4rem;
+}
+.dialogInside > header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.dialogInside h2 {
+  font-size: 1.65rem;
+  padding-top: 0.35rem;
+}
+
+@media (max-width: 719px) {
+  .button {
+    min-height: 2.75rem;
+  }
+  .bare {
+    width: 2.75rem;
+  }
+  .segment {
+    min-height: 2.75rem;
+  }
+  .field :is(input, select) {
+    min-height: 2.75rem;
+    font-size: 1rem;
+  }
+  .check label {
+    padding-block: 0.6rem;
+  }
+  .menu :is(a, button) {
+    min-height: 2.9rem;
+  }
+  .dialog,
+  .dialog[data-wide] {
+    width: 100%;
+    max-width: none;
+    margin: auto 0 0;
+    max-height: calc(100dvh - 3rem);
+    border-width: 1.5px 0 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .dialog[open] {
+    animation-name: rise;
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(2rem);
+    opacity: 0;
+  }
+}

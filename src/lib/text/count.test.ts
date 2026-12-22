@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { analyzeText, countSentences, countWords, defaultCountOptions, formatDuration, keywordDensity, getWords, smsInfo, xWeightedLength } from "./count";
+import { analyzeText, countWords, defaultCountOptions, formatDuration, keywordDensity, getWords, smsInfo, xWeightedLength } from "./count";
 import { countGraphemes, splitGraphemes, unescapeText } from "./segment";
+import { countSentences } from "./sentences";
 
 describe("graphemes", () => {
   it("counts plain text by length", () => {
@@ -90,6 +91,25 @@ describe("sentences", () => {
   it("does not count stray punctuation", () => {
     expect(countSentences("Wait... ... what?!")).toBe(2);
   });
+
+  it("knows how sentences end in other scripts", () => {
+    expect(countSentences("كيف حالك؟ أنا بخير. شكرا!")).toBe(3);
+    expect(countSentences("یہ ایک جملہ ہے۔ یہ دوسرا ہے۔")).toBe(2);
+    expect(countSentences("यह एक वाक्य है। यह दूसरा है॥")).toBe(2);
+    expect(countSentences("今日は晴れです。「本当？」はい！")).toBe(3);
+  });
+
+  it("knows shortened words of other languages, and lets etc. end a sentence", () => {
+    expect(countSentences("Das ist z.B. Obst bzw. Gemüse. Gut.")).toBe(2);
+    expect(countSentences("Bring plates, forks etc. Then sit down.")).toBe(2);
+    expect(countSentences("Bring plates, forks etc. and sit down.")).toBe(1);
+  });
+
+  it("reads a long run of dots once", () => {
+    const started = performance.now();
+    expect(countSentences(`${".".repeat(100_000)}x`)).toBe(1);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
 });
 
 describe("analyzeText", () => {
@@ -101,7 +121,8 @@ describe("analyzeText", () => {
     expect(stats.charactersNoSpaces).toBe(50);
     expect(stats.sentences).toBe(3);
     expect(stats.paragraphs).toBe(2);
-    expect(stats.lines).toBe(4);
+    // The final line break ends the third line; it does not start a fourth.
+    expect(stats.lines).toBe(3);
     expect(stats.longestWord).toBe("paragraph");
   });
 
@@ -144,6 +165,11 @@ describe("keywordDensity", () => {
     expect(rows[0]).toMatchObject({ term: "the", count: 3 });
   });
 
+  it("leaves out the common words of the language the text is in", () => {
+    const german = getWords("Der Kuchen und der Tee und die Torte.");
+    expect(keywordDensity(german, { keywordSize: 1, excludeStopWords: true, minWordLength: 2 }, 40, "de").map((row) => row.term)).toEqual(["kuchen", "tee", "torte"]);
+  });
+
   it("finds repeated phrases", () => {
     const rows = keywordDensity(words, { keywordSize: 2, excludeStopWords: false, minWordLength: 1 });
     expect(rows[0]).toMatchObject({ term: "the cat", count: 2 });
@@ -167,6 +193,10 @@ describe("limits", () => {
     expect(xWeightedLength("hi 😀")).toBe(5);
     expect(xWeightedLength("see https://example.com/a/very/long/path?with=query")).toBe(4 + 23);
     expect(xWeightedLength("日本")).toBe(4);
+    // A keycap is one emoji; a plain © is an ordinary character; the full stop after a link is not part of it.
+    expect(xWeightedLength("1️⃣")).toBe(2);
+    expect(xWeightedLength("© 2026")).toBe(6);
+    expect(xWeightedLength("Look: https://example.com/a.")).toBe(6 + 23 + 1);
   });
 
   it("formats durations", () => {

@@ -1,24 +1,27 @@
 import type { Metadata } from "next";
-import { ToolIndex } from "@/components/tools/tool-index";
+import { AToZ } from "@/components/index/a-to-z";
+import { siteConfig, socialImage } from "@/lib/site";
+import s from "./index.module.css";
+
+const title = "All text tools";
+const description =
+  "Browse and search every TextKit tool: word counter, case converter, line sorter and deduplicator, find and replace, text diff, text cleaner, hidden character finder, readability checker, lorem ipsum and slug generators, extractors and transforms.";
 
 export const metadata: Metadata = {
-  title: "All text tools",
-  description:
-    "Browse and search every TextKit tool: word counter, case converter, line sorter and deduplicator, find and replace, text diff, text cleaner, lorem ipsum and slug generators, extractors and transforms.",
+  title,
+  description,
   alternates: { canonical: "/tools/" },
+  openGraph: { type: "website", siteName: siteConfig.name, title: `${title} · ${siteConfig.name}`, description, url: "/tools/", images: [socialImage] },
 };
 
 export default function ToolsPage() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16">
-      <p className="font-mono text-sm font-medium text-brand">Tools</p>
-      <h1 className="mt-2 text-5xl tracking-tight sm:text-6xl">Find the right tool</h1>
-      <p className="mt-4 max-w-2xl text-lg text-muted-foreground">
-        Search by what you want to do. Every tool opens in its own page, keeps your text when you switch, and works without sending anything to a server.
-      </p>
-      <div className="mt-8">
-        <ToolIndex />
-      </div>
+    <div className={`${s.page} wrap`}>
+      <header>
+        <h1>Everything it can do, from A to Z</h1>
+        <p>Your text stays with you from one tool to the next, and never leaves this device.</p>
+      </header>
+      <AToZ />
     </div>
   );
 }

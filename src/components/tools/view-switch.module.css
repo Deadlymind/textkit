@@ -1,0 +1,27 @@
+.views {
+  display: flex;
+  gap: 0.15rem;
+}
+.views button {
+  min-height: 2.1rem;
+  padding: 0.35rem 0.6rem 0.2rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.views button:hover {
+  color: var(--ink);
+}
+.views button[aria-pressed="true"] {
+  border-color: var(--violet);
+  color: var(--ink);
+}
+@media (max-width: 760px) {
+  .views button {
+    min-height: 2.75rem;
+  }
+}

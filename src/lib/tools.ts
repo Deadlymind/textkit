@@ -1,3 +1,5 @@
+import type { StepTool } from "./text/steps";
+
 export type ToolSlug =
   | "word-counter"
   | "case-converter"
@@ -7,7 +9,9 @@ export type ToolSlug =
   | "text-cleaner"
   | "text-generator"
   | "text-extractor"
-  | "text-transform";
+  | "text-transform"
+  | "hidden-characters"
+  | "readability";
 
 export interface ToolInfo {
   slug: ToolSlug;
@@ -19,11 +23,11 @@ export interface ToolInfo {
   title: string;
   /** Meta description. */
   description: string;
-  /** One line shown on cards. */
+  /** One line shown in the index. */
   summary: string;
   /** Sentence shown under the page heading. */
   intro: string;
-  /** Things the tool can do; shown as chips and matched by the search box. */
+  /** Things the tool can do; listed below it and matched by the search box. */
   features: string[];
   /** Extra words the search box should match. */
   keywords: string[];
@@ -32,6 +36,32 @@ export interface ToolInfo {
 }
 
 export const tools: ToolInfo[] = [
+  {
+    slug: "text-cleaner",
+    name: "Clean up",
+    heading: "Text cleaner",
+    title: "Text Cleaner: Remove Line Breaks, Extra Spaces and HTML",
+    description:
+      "Clean up messy text: collapse spaces, strip HTML tags, remove line breaks or fix hard-wrapped text, straighten quotes and dashes, remove accents, zero-width characters and emoji.",
+    summary: "Fix spacing, line breaks, quotes, accents, hidden characters, HTML and emoji.",
+    intro: "Tick what should be fixed. What a fix touches is highlighted in the text, and the result updates as you go.",
+    features: ["Collapse spaces", "Strip HTML tags", "Remove line breaks", "Fix hard-wrapped text", "Straighten quotes", "Normalise dashes", "Remove accents", "Remove zero-width characters", "Strip emoji"],
+    keywords: ["whitespace", "format", "sanitize", "unwrap", "pdf", "email", "smart quotes", "curly quotes", "diacritics", "invisible", "non-printing", "nbsp"],
+    details: [
+      {
+        title: "Text copied from a PDF or an email",
+        body: "“Fix hard-wrapped text” rejoins lines that were broken at a fixed width while keeping real paragraph breaks, list items and indented blocks. “Remove all line breaks” puts everything on a single line instead.",
+      },
+      {
+        title: "Characters you cannot see",
+        body: "Zero-width spaces, byte order marks, soft hyphens, direction marks and control codes cause searches to miss and code to fail. They are removed, and non-breaking spaces become ordinary spaces. The joiners that hold emoji and some scripts together are kept.",
+      },
+      {
+        title: "Plain punctuation and letters",
+        body: "Curly quotes become straight ones, en and em dashes become hyphens, and “…” becomes three dots, which is what most code, CSV files and old systems expect. Removing accents turns “crème brûlée” into “creme brulee” without touching non-Latin scripts.",
+      },
+    ],
+  },
   {
     slug: "word-counter",
     name: "Counter",
@@ -144,7 +174,7 @@ export const tools: ToolInfo[] = [
     description:
       "Compare two texts and see what changed, by line, word or character. View the differences side by side or inline, and ignore case or whitespace. Nothing is uploaded.",
     summary: "Compare two texts by line, word or character, side by side or inline.",
-    intro: "Put the original on the left and the changed version on the right. Additions are green, removals are red.",
+    intro: "Put the original on the left and the changed version on the right. What was added is highlighted, what was taken out is struck through.",
     features: ["Line diff", "Word diff", "Character diff", "Side by side", "Inline view", "Ignore case", "Ignore whitespace", "Hide unchanged text"],
     keywords: ["compare", "difference", "changes", "versions", "merge", "check", "contract", "code review"],
     details: [
@@ -159,58 +189,6 @@ export const tools: ToolInfo[] = [
       {
         title: "Private by design",
         body: "Both texts stay in this browser tab. The comparison runs on your device in a background thread, so contracts, source code and drafts are never sent anywhere.",
-      },
-    ],
-  },
-  {
-    slug: "text-cleaner",
-    name: "Clean up",
-    heading: "Text cleaner",
-    title: "Text Cleaner: Remove Line Breaks, Extra Spaces and HTML",
-    description:
-      "Clean up messy text: collapse spaces, strip HTML tags, remove line breaks or fix hard-wrapped text, straighten quotes and dashes, remove accents, zero-width characters and emoji.",
-    summary: "Fix spacing, line breaks, quotes, accents, hidden characters, HTML and emoji.",
-    intro: "Tick what should be fixed. The steps run in the order shown and the result updates as you go.",
-    features: ["Collapse spaces", "Strip HTML tags", "Remove line breaks", "Fix hard-wrapped text", "Straighten quotes", "Normalise dashes", "Remove accents", "Remove zero-width characters", "Strip emoji"],
-    keywords: ["whitespace", "format", "sanitize", "unwrap", "pdf", "email", "smart quotes", "curly quotes", "diacritics", "invisible", "non-printing", "nbsp"],
-    details: [
-      {
-        title: "Text copied from a PDF or an email",
-        body: "“Fix hard-wrapped text” rejoins lines that were broken at a fixed width while keeping real paragraph breaks, list items and indented blocks. “Remove all line breaks” puts everything on a single line instead.",
-      },
-      {
-        title: "Characters you cannot see",
-        body: "Zero-width spaces, byte order marks, soft hyphens, direction marks and control codes cause searches to miss and code to fail. They are removed, and non-breaking spaces become ordinary spaces. The joiners that hold emoji and some scripts together are kept.",
-      },
-      {
-        title: "Plain punctuation and letters",
-        body: "Curly quotes become straight ones, en and em dashes become hyphens, and “…” becomes three dots, which is what most code, CSV files and old systems expect. Removing accents turns “crème brûlée” into “creme brulee” without touching non-Latin scripts.",
-      },
-    ],
-  },
-  {
-    slug: "text-generator",
-    name: "Generators",
-    heading: "Text generators",
-    title: "Lorem Ipsum Generator, Slug Generator and Random Text",
-    description:
-      "Generate lorem ipsum by words, sentences or paragraphs, turn titles into clean URL slugs, and make random text for testing. Free, instant and offline-friendly.",
-    summary: "Lorem ipsum, URL slugs from titles, and random text for testing.",
-    intro: "Placeholder text for designs, clean slugs for URLs, and random strings for tests.",
-    features: ["Lorem ipsum words", "Lorem ipsum sentences", "Lorem ipsum paragraphs", "Slug from a title", "Random letters and digits", "Random words"],
-    keywords: ["placeholder", "dummy text", "filler", "url", "permalink", "seo", "string", "mock data", "sample"],
-    details: [
-      {
-        title: "Lorem ipsum in any amount",
-        body: "Ask for an exact number of words, sentences or paragraphs. The text can open with the classic “Lorem ipsum dolor sit amet”, and paragraphs can be wrapped in <p> tags ready to paste into HTML.",
-      },
-      {
-        title: "Slugs that are safe in a URL",
-        body: "A slug is the readable part of a web address. Accents are removed, punctuation is dropped, “&” becomes “and”, and words are joined with hyphens or underscores. Paste several titles to get one slug per line, and set a maximum length to keep them short.",
-      },
-      {
-        title: "Random text for testing",
-        body: "Fill a form, a database column or a layout with random characters or random words of a set length. The generator is fast rather than secret, so do not use it for passwords.",
       },
     ],
   },
@@ -241,6 +219,58 @@ export const tools: ToolInfo[] = [
     ],
   },
   {
+    slug: "hidden-characters",
+    name: "Hidden characters",
+    heading: "Hidden character finder",
+    title: "Hidden Character Finder: Zero-Width Spaces and Look-Alike Letters",
+    description:
+      "Find and remove characters you cannot see: zero-width spaces, non-breaking spaces, control codes, direction marks, invisible tags and look-alike letters from other alphabets, each with its name and code point.",
+    summary: "Zero-width spaces, odd spaces, control codes and look-alike letters, by name.",
+    intro: "Every character that hides in your text is marked where it stands, with its Unicode name and what takes its place.",
+    features: ["Zero-width characters", "Non-breaking spaces", "Control codes", "Direction marks", "Look-alike letters", "Fancy Unicode letters", "Hidden messages in tag characters", "Names and code points"],
+    keywords: ["invisible", "zero width", "zwsp", "nbsp", "bom", "homoglyph", "phishing", "cyrillic", "unicode", "watermark", "u+200b", "non-printing", "soft hyphen"],
+    details: [
+      {
+        title: "Why text hides things",
+        body: "Web pages, word processors and chat apps leave marks behind that take no room on screen: zero-width spaces, soft hyphens, byte order marks. A search then misses a word that is plainly there, a password fails, and code refuses to run.",
+      },
+      {
+        title: "Letters that only look right",
+        body: "The Cyrillic а and the Latin a look the same and are two different letters. Swapping one for the other makes a false web address look real. A letter is called false when the rest of its word belongs to another alphabet, so real Russian or Greek words are left alone.",
+      },
+      {
+        title: "What is left as it is",
+        body: "The joiners inside emoji, the marks that Persian or Hindi words need, and non-breaking spaces before French punctuation or inside numbers belong there. They stay unless you say otherwise.",
+      },
+    ],
+  },
+  {
+    slug: "readability",
+    name: "Readability",
+    heading: "Readability checker",
+    title: "Readability Checker with Sentence Lengths",
+    description:
+      "See how easy a text is to read. Every sentence becomes a bar, so the long ones stand out, with average and longest sentence, share of long words, LIX and a reading ease score in eight languages.",
+    summary: "Every sentence as a bar, the long ones marked, with LIX and reading ease.",
+    intro: "Each bar is one sentence. Pick a tall one to see where it is in your text.",
+    features: ["Sentence length bars", "Mark long sentences", "Average and longest sentence", "Share of long words", "LIX", "Reading ease"],
+    keywords: ["flesch", "lix", "long sentences", "plain language", "grade", "easy to read", "style", "editing"],
+    details: [
+      {
+        title: "Bars instead of a grade",
+        body: "A single score does not tell you what to change. The bars do: a row of equal heights sounds monotonous, and a tower is a sentence that most readers will start twice.",
+      },
+      {
+        title: "Two formulas, both old and open",
+        body: "LIX adds the words per sentence to the share of words longer than six letters: below 40 is easy, above 50 is hard. Reading ease follows Flesch and the versions of it made for German, Spanish, French, Italian, Dutch, Portuguese and Russian. The language is recognised from the text.",
+      },
+      {
+        title: "What the numbers cannot see",
+        body: "They count, and nothing more. A short sentence can still be nonsense and a long one can be clear. Use them to find the places worth a second look.",
+      },
+    ],
+  },
+  {
     slug: "text-transform",
     name: "Transforms",
     heading: "Text transforms",
@@ -266,7 +296,52 @@ export const tools: ToolInfo[] = [
       },
     ],
   },
+  {
+    slug: "text-generator",
+    name: "Generators",
+    heading: "Text generators",
+    title: "Lorem Ipsum Generator, Slug Generator and Random Text",
+    description:
+      "Generate lorem ipsum by words, sentences or paragraphs, turn titles into clean URL slugs, and make random text for testing. Free, instant and offline-friendly.",
+    summary: "Lorem ipsum, URL slugs from titles, and random text for testing.",
+    intro: "Placeholder text for designs, clean slugs for URLs, and random strings for tests.",
+    features: ["Lorem ipsum words", "Lorem ipsum sentences", "Lorem ipsum paragraphs", "Slug from a title", "Random letters and digits", "Random words"],
+    keywords: ["placeholder", "dummy text", "filler", "url", "permalink", "seo", "string", "mock data", "sample"],
+    details: [
+      {
+        title: "Lorem ipsum in any amount",
+        body: "Ask for an exact number of words, sentences or paragraphs. The text can open with the classic “Lorem ipsum dolor sit amet”, and paragraphs can be wrapped in <p> tags ready to paste into HTML.",
+      },
+      {
+        title: "Slugs that are safe in a URL",
+        body: "A slug is the readable part of a web address. Accents are removed, punctuation is dropped, “&” becomes “and”, and words are joined with hyphens or underscores. Paste several titles to get one slug per line, and set a maximum length to keep them short.",
+      },
+      {
+        title: "Random text for testing",
+        body: "Fill a form, a database column or a layout with random characters or random words of a set length. The generator is fast rather than secret, so do not use it for passwords.",
+      },
+    ],
+  },
 ];
+
+/** The page on which the options of a step are shown. */
+export const homeOfStep: Record<StepTool, ToolSlug> = {
+  clean: "text-cleaner",
+  hidden: "hidden-characters",
+  case: "case-converter",
+  lines: "line-tools",
+  replace: "find-replace",
+  extract: "text-extractor",
+  slug: "text-generator",
+  reverse: "text-transform",
+  repeat: "text-transform",
+  truncate: "text-transform",
+  wrap: "text-transform",
+};
+
+export function isToolSlug(value: unknown): value is ToolSlug {
+  return tools.some((tool) => tool.slug === value);
+}
 
 export function getTool(slug: ToolSlug): ToolInfo {
   const tool = tools.find((t) => t.slug === slug);

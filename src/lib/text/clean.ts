@@ -1,12 +1,23 @@
+import { removeInvisible } from "./hidden";
+import { guessLanguage } from "./language";
+import { curlQuotes, normalizeQuotes } from "./quotes";
+
+export { normalizeQuotes, removeInvisible };
+
 export interface CleanOptions {
   stripHtml: boolean;
   removeInvisible: boolean;
-  normalizeQuotes: boolean;
+  /** straight: " and '. curly: the quotation marks of the language the text is in. */
+  quotes: "keep" | "straight" | "curly";
   normalizeDashes: boolean;
   removeAccents: boolean;
   stripEmoji: boolean;
   /** keep: leave line breaks alone. unwrap: rejoin hard-wrapped paragraphs. remove: put everything on one line. */
   lineBreaks: "keep" | "unwrap" | "remove";
+  /** The same word twice in a row: the the. */
+  doubledWords: boolean;
+  /** Gaps before a comma or a full stop. */
+  punctuationSpaces: boolean;
   collapseSpaces: boolean;
   trimLines: boolean;
   collapseBlankLines: boolean;
@@ -15,11 +26,13 @@ export interface CleanOptions {
 export const defaultCleanOptions: CleanOptions = {
   stripHtml: false,
   removeInvisible: true,
-  normalizeQuotes: false,
+  quotes: "keep",
   normalizeDashes: false,
   removeAccents: false,
   stripEmoji: false,
   lineBreaks: "keep",
+  doubledWords: false,
+  punctuationSpaces: false,
   collapseSpaces: true,
   trimLines: true,
   collapseBlankLines: false,
@@ -45,13 +58,16 @@ const ENTITIES: Record<string, string> = {
   Uuml: "Ü", Atilde: "Ã", Otilde: "Õ", Ntilde: "Ñ", Ccedil: "Ç", Aring: "Å", Oslash: "Ø", AElig: "Æ",
 };
 
+/** Old pages number the marks of Windows-1252, and browsers read them that way: &#146; is an apostrophe. */
+const WINDOWS_1252 = "€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ";
+
 /** Turn &amp;, &#8217; and &#x2019; style entities into the characters they stand for. */
 export function decodeEntities(text: string): string {
   return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z][a-z0-9]*);/gi, (whole, code: string) => {
     if (code[0] === "#") {
       const point = code[1] === "x" || code[1] === "X" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
       if (!Number.isFinite(point) || point <= 0 || point > 0x10ffff || (point >= 0xd800 && point <= 0xdfff)) return whole;
-      return String.fromCodePoint(point);
+      return point >= 0x80 && point <= 0x9f ? WINDOWS_1252[point - 0x80] : String.fromCodePoint(point);
     }
     // Own entries only: &constructor; used to print the source of a built-in function.
     const named = (key: string) => (Object.prototype.hasOwnProperty.call(ENTITIES, key) ? ENTITIES[key] : undefined);
@@ -63,6 +79,19 @@ const BLOCK = "p|div|h[1-6]|li|tr|blockquote|section|article|header|footer|ul|ol
 const BLOCK_END = new RegExp(`</(?:${BLOCK})\\s*>`, "gi");
 // Text right before an opening block tag ends its own line: "Intro<p>para</p>", "<li>Parent<ul>…".
 const BLOCK_START = new RegExp(`(?<=[^\\s>])(?:</?(?:span|a|b|i|em|strong|u|small|code|label)\\b[^<>]*>)*(?=<(?:${BLOCK})\\b[^<>]*>)`, "gi");
+
+// A tag is a name, then nothing or a space and attributes: "Jane <jane@example.com>" and <https://x.com> are text.
+// Attributes may hold a > of their own inside quotes; the second form is for tags whose quotes are never closed.
+const TAG =
+  /<\/?[a-z][a-z0-9:-]*(?:\s(?:[^<>"']|"[^"]{0,4000}"|'[^']{0,4000}')*)?\/?>|<\/?[a-z][a-z0-9:-]*(?:\s[^<>]*)?\/?>|<!doctype[^>]*>/gi;
+
+/** Whether the text holds at least one HTML tag, and where they are. */
+export function findTags(text: string, limit = Infinity): { from: number; to: number }[] {
+  const places: { from: number; to: number }[] = [];
+  TAG.lastIndex = 0;
+  for (let match = TAG.exec(text); match && places.length < limit; match = TAG.exec(text)) places.push({ from: match.index, to: match.index + match[0].length });
+  return places;
+}
 
 /** Remove markup and keep the readable text. Paragraphs, list items and <br> become line breaks. */
 export function stripHtml(html: string): { text: string; tags: number } {
@@ -87,64 +116,11 @@ export function stripHtml(html: string): { text: string; tags: number } {
       tags += 1;
       return "\n";
     })
-    // A tag is a name, then nothing or a space and attributes: "Jane <jane@example.com>" and <https://x.com>
-    // are text, and used to be deleted.
-    .replace(/<\/?[a-z][a-z0-9:-]*(?:\s[^<>]*)?\/?>|<!doctype[^>]*>/gi, () => {
+    .replace(TAG, () => {
       tags += 1;
       return "";
     });
   return { text: decodeEntities(text), tags };
-}
-
-const ZWNJ_SCRIPTS =
-  "\\p{Script=Arabic}\\p{Script=Devanagari}\\p{Script=Bengali}\\p{Script=Gujarati}\\p{Script=Gurmukhi}\\p{Script=Kannada}\\p{Script=Malayalam}\\p{Script=Tamil}\\p{Script=Telugu}\\p{Script=Sinhala}";
-
-const INVISIBLE = new RegExp(
-  [
-    // Control characters other than tab and line breaks.
-    "[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\u007f-\\u009f]",
-    // Zero-width space, word joiner, byte order mark, soft hyphen, Mongolian vowel separator.
-    "[\\u200b\\u2060\\ufeff\\u00ad\\u180e]",
-    // Direction marks and embeddings.
-    "[\\u200e\\u200f\\u061c\\u202a-\\u202e\\u2066-\\u2069]",
-    // Invisible operators and tag characters.
-    "[\\u2061-\\u2064]",
-    // Zero-width joiner, unless it is gluing an emoji sequence together.
-    // ... or joining letters in a script that needs it (Sinhala and Bengali conjuncts).
-    `(?<![\\p{Extended_Pictographic}\\ufe0f\\u{1f3fb}-\\u{1f3ff}${ZWNJ_SCRIPTS}])\\u200d`,
-    `\\u200d(?![\\p{Extended_Pictographic}${ZWNJ_SCRIPTS}])`,
-    // Zero-width non-joiner, unless it sits inside a word in a script that needs it.
-    `(?<![${ZWNJ_SCRIPTS}])\\u200c`,
-    `\\u200c(?![${ZWNJ_SCRIPTS}])`,
-  ].join("|"),
-  "gu",
-);
-
-const ODD_SPACES = /[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g;
-
-/** Delete characters that take no space on screen, and turn non-breaking and other unusual spaces into plain ones. */
-export function removeInvisible(text: string): { text: string; count: number } {
-  let count = 0;
-  const out = text
-    .replace(INVISIBLE, () => {
-      count += 1;
-      return "";
-    })
-    .replace(ODD_SPACES, () => {
-      count += 1;
-      return " ";
-    });
-  return { text: out, count };
-}
-
-export function normalizeQuotes(text: string): { text: string; count: number } {
-  let count = 0;
-  // Not the backtick: it marks code, as in `npm i`.
-  const out = text.replace(/[‘’‚‛′‹›´]|[“”„‟″«»]/g, (ch) => {
-    count += 1;
-    return "‘’‚‛′‹›´".includes(ch) ? "'" : '"';
-  });
-  return { text: out, count };
 }
 
 export function normalizeDashes(text: string): { text: string; count: number } {
@@ -194,7 +170,70 @@ export function stripEmoji(text: string): { text: string; count: number } {
   return { text: out, count };
 }
 
+/** Doubled on purpose: "all that that implies", "nous nous voyons", "die, die die Wahl haben". */
+const DOUBLED_ON_PURPOSE: Record<string, string> = {
+  en: "had that is do so no very really bye ha ho now there her knock out in on long far many much",
+  de: "die der das sie was so sehr ja nein weit immer",
+  fr: "nous vous si très oui non se",
+  es: "no sí muy se que",
+  it: "piano via no sì molto quasi quatto",
+  pt: "que não sim muito já",
+  nl: "die dat is heel ja nee",
+  pl: "nie tak bardzo się",
+  ru: "да нет очень что это еле чуть",
+  uk: "так ні дуже що це ледь",
+};
+/** Languages that double words as part of their grammar: yavaş yavaş, धीरे धीरे, xanh xanh. */
+const DOUBLING = new Set(["tr", "hi", "vi", "id", "bn", "ur", "ko", "th"]);
+const DOUBLED = /(?<![\p{L}\p{N}\p{M}'’_-])(\p{L}[\p{L}\p{M}'’]*)([ \t]+)\1(?![\p{L}\p{N}\p{M}'’_-])/giu;
+
+/** Words typed twice in a row. The place covers the gap and the second word: what goes. */
+export function findDoubledWords(text: string, language: string | null = guessLanguage(text), limit = Infinity): { from: number; to: number }[] {
+  if (language && DOUBLING.has(language)) return [];
+  const fine = new Set((DOUBLED_ON_PURPOSE[language ?? "en"] ?? "").split(" "));
+  const places: { from: number; to: number }[] = [];
+  DOUBLED.lastIndex = 0;
+  for (let match = DOUBLED.exec(text); match && places.length < limit; match = DOUBLED.exec(text)) {
+    const [whole, word] = match;
+    if (fine.has(word.toLowerCase())) continue;
+    places.push({ from: match.index + word.length, to: match.index + whole.length });
+    // "the the the": look again from the second word.
+    DOUBLED.lastIndex = match.index + whole.length - word.length;
+  }
+  return places;
+}
+
+/** Gaps before a comma or a full stop, and outside French also before ; : ! and ?. */
+export function findPunctuationSpaces(text: string, language: string | null = guessLanguage(text), limit = Infinity): { from: number; to: number }[] {
+  const places: { from: number; to: number }[] = [];
+  // Not before a colon after a number: 5 : 3 is a ratio.
+  const pattern = language === "fr" ? /(?<=[^\s])[ \t]+(?=[,.](?:\s|$))/gm : /(?<=[^\s])[ \t]+(?=[,.;!?](?:\s|$))|(?<=[^\s\d])[ \t]+(?=:(?:\s|$))/gm;
+  for (const match of text.matchAll(pattern)) {
+    if (places.length >= limit) break;
+    places.push({ from: match.index, to: match.index + match[0].length });
+  }
+  return places;
+}
+
+/** Take the given stretches out of a text. */
+function cutOut(text: string, places: { from: number; to: number }[]): string {
+  const parts: string[] = [];
+  let at = 0;
+  for (const { from, to } of places) {
+    parts.push(text.slice(at, from));
+    at = to;
+  }
+  parts.push(text.slice(at));
+  return parts.join("");
+}
+
 const LIST_ITEM = /^\s*(?:[-*•‣◦▪]|\d{1,3}[.)]|[a-zA-Z][.)])\s/;
+
+/** Chinese and Japanese are written without gaps, so their lines are joined without one. */
+const NO_GAPS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3000-\u303f\uff00-\uffef]/u;
+
+/** Whether a line is an item of a list or indented on purpose, so that it always starts on its own. */
+export const startsAnew = (line: string): boolean => LIST_ITEM.test(line) || /^(?:\t| {4,})/.test(line);
 
 /**
  * Rejoin text that was wrapped at a fixed width (emails, PDFs, terminal output). Lines inside a
@@ -214,7 +253,7 @@ export function unwrapLines(text: string): { text: string; count: number } {
   };
   for (const line of lines) {
     const blank = line.trim() === "";
-    if (!open || blank || LIST_ITEM.test(line) || /^(?:\t| {4,})/.test(line)) {
+    if (!open || blank || startsAnew(line)) {
       flush();
       if (blank) out.push(line);
       else {
@@ -228,16 +267,21 @@ export function unwrapLines(text: string): { text: string; count: number } {
     const tail = line.trimStart();
     parts[parts.length - 1] = head;
     // A word split across the wrap keeps its hyphen and loses the gap.
-    parts.push(/[\p{L}]-$/u.test(head) && /^\p{Ll}/u.test(tail) ? tail : ` ${tail}`);
+    const together = (/[\p{L}]-$/u.test(head) && /^\p{Ll}/u.test(tail)) || (NO_GAPS.test(head.slice(-1)) && NO_GAPS.test(tail.slice(0, 1)));
+    parts.push(together ? tail : ` ${tail}`);
   }
   flush();
   return { text: out.join("\n"), count };
 }
 
-export function cleanText(text: string, options: CleanOptions): CleanResult {
+/** Whether these options would leave every text as it is. */
+export function cleansNothing(options: CleanOptions): boolean {
+  return Object.values(options).every((value) => value === false || value === "keep");
+}
+
+export function cleanText(text: string, options: CleanOptions, language?: string): CleanResult {
   const steps: CleanResult["steps"] = [];
-  const anyOn = Object.entries(options).some(([key, value]) => (key === "lineBreaks" ? value !== "keep" : value === true));
-  if (!anyOn || text.length === 0) return { output: text, steps };
+  if (cleansNothing(options) || text.length === 0) return { output: text, steps };
   let out = text.replace(/\r\n?/g, "\n");
   const record = (id: keyof CleanOptions, label: string, count: number) => steps.push({ id, label, count });
 
@@ -251,10 +295,16 @@ export function cleanText(text: string, options: CleanOptions): CleanResult {
     out = r.text;
     record("removeInvisible", "Hidden characters fixed", r.count);
   }
-  if (options.normalizeQuotes) {
+  // The language of the text itself decides about quotes and doubled words; the page's is only a fallback.
+  const own = options.quotes === "curly" || options.doubledWords || options.punctuationSpaces ? (guessLanguage(out) ?? language ?? "en") : "en";
+  if (options.quotes === "straight") {
     const r = normalizeQuotes(out);
     out = r.text;
-    record("normalizeQuotes", "Quotes straightened", r.count);
+    record("quotes", "Quotes straightened", r.count);
+  } else if (options.quotes === "curly") {
+    const r = curlQuotes(out, own);
+    out = r.text;
+    record("quotes", "Quotes curled", r.count);
   }
   if (options.normalizeDashes) {
     const r = normalizeDashes(out);
@@ -292,9 +342,20 @@ export function cleanText(text: string, options: CleanOptions): CleanResult {
       .trim();
     record("lineBreaks", "Line breaks removed", count);
   }
+  if (options.doubledWords) {
+    const places = findDoubledWords(out, own);
+    out = cutOut(out, places);
+    record("doubledWords", "Doubled words removed", places.length);
+  }
+  if (options.punctuationSpaces) {
+    const places = findPunctuationSpaces(out, own);
+    out = cutOut(out, places);
+    record("punctuationSpaces", "Gaps before punctuation closed", places.length);
+  }
   if (options.collapseSpaces) {
     let count = 0;
-    out = out.replace(/[ \t]{2,}|\t/g, () => {
+    // The indentation of a line is left alone here: trimming is a choice of its own.
+    out = out.replace(/(?<=[^ \t\n])(?:[ \t]{2,}|\t)/g, () => {
       count += 1;
       return " ";
     });
@@ -310,7 +371,8 @@ export function cleanText(text: string, options: CleanOptions): CleanResult {
   }
   if (options.collapseBlankLines) {
     let count = 0;
-    out = out.replace(/\n{3,}/g, () => {
+    // Lines that hold nothing but spaces are blank too.
+    out = out.replace(/\n(?:[ \t]*\n){2,}/g, () => {
       count += 1;
       return "\n\n";
     });

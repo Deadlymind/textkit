@@ -1,0 +1,66 @@
+"use client";
+
+import { t } from "@/i18n";
+import { copy, readableSize, toast } from "@/kit";
+import { number } from "@/lib/presentation";
+
+export const textFiles = ".txt,.md,.markdown,.csv,.tsv,.json,.log,.html,.htm,.xml,.yaml,.yml,.srt,.vtt,.ini,.conf,.sql,.js,.ts,.css,.py,.rtf,text/*";
+const largest = 25_000_000;
+/** What a text box still handles without a hitch. */
+export const editableLength = 1_000_000;
+export const shownLength = 300_000;
+
+export interface TextFile {
+  text: string;
+  /** The file's name without its ending. */
+  name: string;
+  file: File;
+  encoding?: string;
+}
+
+/** Read a file as text, or say why that does not work. */
+export async function readTextFile(file: File, language: string): Promise<TextFile | null> {
+  if (file.size > largest) {
+    toast.error(t("{file} is {size}. The limit is {limit}.", { file: file.name, size: readableSize(file.size), limit: readableSize(largest) }));
+    return null;
+  }
+  try {
+    const { decodeText } = await import("@/lib/text/decode");
+    const decoded = decodeText(new Uint8Array(await file.arrayBuffer()), language);
+    if (!decoded) {
+      toast.error(t("{file} does not look like a text file.", { file: file.name }), { description: t("Open it in the program that made it and save it as plain text first.") });
+      return null;
+    }
+    return { ...decoded, name: file.name.replace(/\.[^.]+$/, ""), file };
+  } catch {
+    toast.error(t("Could not read {file}.", { file: file.name }));
+    return null;
+  }
+}
+
+export function sayOpened(opened: TextFile): void {
+  toast.success(t("Opened {file} ({size})", { file: opened.file.name, size: readableSize(opened.file.size) }), {
+    id: "opened",
+    description: opened.encoding ? t("It was written in {encoding} and has been converted.", { encoding: opened.encoding }) : undefined,
+  });
+}
+
+export async function pasteText(): Promise<string | null> {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (text) return text;
+    toast(t("There is no text on the clipboard."));
+  } catch {
+    toast.error(t("Your browser did not allow reading the clipboard. Click in the box and press Ctrl+V."));
+  }
+  return null;
+}
+
+export function copyText(text: string): Promise<boolean> {
+  return copy(text, t("Copied {n} characters", { n: number(text.length) }));
+}
+
+export const textBlob = (text: string, crlf = false): Blob => new Blob([crlf ? text.replace(/\n/g, "\r\n") : text], { type: "text/plain;charset=utf-8" });
+
+/** "minutes.txt" and "clean" make "minutes-clean"; a text without a name is one of ours. */
+export const exportName = (name: string | null, about: string): string => `${name ?? "textkit"}-${about}`;

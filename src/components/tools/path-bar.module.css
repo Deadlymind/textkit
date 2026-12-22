@@ -1,0 +1,58 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1.5rem;
+  margin-block: 1.1rem 0.8rem;
+  padding-block: 0.7rem;
+  border-block: 1.5px solid var(--pad);
+}
+.bar > ol {
+  flex: 1 1 24rem;
+  min-width: 0;
+}
+.live {
+  align-items: center;
+  gap: 0.35rem;
+}
+.trying {
+  display: grid;
+  align-content: center;
+  max-width: 17rem;
+  min-height: 3rem;
+  padding: 0.35rem 0.8rem 0.3rem;
+  border: 2px dashed var(--edge);
+}
+.none {
+  align-items: center;
+  min-height: 3rem;
+  color: var(--muted);
+}
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem;
+}
+.tools > button:last-child:not([popovertarget]) {
+  margin-inline-start: 0.4rem;
+}
+@media (max-width: 760px) {
+  .bar {
+    margin-block: 0.7rem 0.5rem;
+    padding-block: 0.5rem;
+  }
+  .bar > ol {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-inline: calc(var(--side) * -1);
+    padding-inline: var(--side);
+    padding-bottom: 0.2rem;
+    scrollbar-width: none;
+  }
+  .bar > ol > li {
+    flex: none;
+  }
+}

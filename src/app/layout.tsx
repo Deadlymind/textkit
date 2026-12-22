@@ -1,15 +1,14 @@
-import { LanguageRuntime } from "./language";
 import type { Metadata, Viewport } from "next";
-import { Geist, IBM_Plex_Mono, Instrument_Serif } from "next/font/google";
-import { ThemeProvider } from "@/components/site/theme-provider";
-import { Toaster } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { siteConfig } from "@/lib/site";
+import { Epilogue } from "next/font/google";
+import { ThemeProvider } from "@/components/shell/theme";
+import { Kit } from "@/kit";
+import { Arrive } from "@/kit/Arrive";
+import { siteConfig, socialImage } from "@/lib/site";
+import { toolHref, tools } from "@/lib/tools";
+import { LanguageRuntime } from "./language";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const plexMono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin"], weight: ["400", "500", "600"] });
-const instrumentSerif = Instrument_Serif({ variable: "--font-instrument-serif", subsets: ["latin"], weight: "400", style: ["normal", "italic"] });
+const epilogue = Epilogue({ variable: "--font-epilogue", subsets: ["latin", "latin-ext", "vietnamese"], display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.url),
@@ -21,37 +20,48 @@ export const metadata: Metadata = {
   keywords: siteConfig.keywords,
   applicationName: siteConfig.name,
   alternates: { canonical: "/" },
+  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml", sizes: "any" }], apple: "/icons/apple.png" },
   openGraph: {
     type: "website",
     siteName: siteConfig.name,
     title: `${siteConfig.name} — ${siteConfig.tagline}`,
     description: siteConfig.description,
     url: "/",
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "TextKit — free online text tools that run in your browser" }],
+    images: [socialImage],
   },
   twitter: {
     card: "summary_large_image",
     title: `${siteConfig.name} — ${siteConfig.tagline}`,
     description: siteConfig.description,
-    images: ["/og.png"],
+    images: [socialImage.url],
   },
   robots: { index: true, follow: true },
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#fcfdfe" },
-    { media: "(prefers-color-scheme: dark)", color: "#0d1117" },
+    { media: "(prefers-color-scheme: light)", color: "#e4ddff" },
+    { media: "(prefers-color-scheme: dark)", color: "#17122e" },
   ],
 };
 
+const pages = [
+  { href: "/", title: "Home" },
+  ...tools.map((tool) => ({ href: toolHref(tool.slug), title: tool.heading })),
+  { href: "/recipes/", title: "Recipes" },
+  { href: "/tools/", title: "All tools" },
+  { href: "/faq/", title: "FAQ" },
+  { href: "/privacy/", title: "Privacy" },
+];
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${geistSans.variable} ${plexMono.variable} ${instrumentSerif.variable} h-full antialiased`}>
-      <body className="flex min-h-full flex-col">
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
-          <Toaster position="bottom-right" richColors closeButton />
+    <html lang="en" suppressHydrationWarning className={epilogue.variable}>
+      <body>
+        <Arrive />
+        <ThemeProvider>
+          {children}
+          <Kit app="textkit" pages={pages} />
         </ThemeProvider>
         <LanguageRuntime />
       </body>

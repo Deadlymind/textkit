@@ -1,0 +1,190 @@
+/* Paper is square and flat. The line around it is the edge of the sheet, not a frame. */
+.paper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--sheet);
+  box-shadow: 0 0 0 1px var(--sheet-line);
+}
+.paper:has(textarea:focus-visible) {
+  outline: 3px solid var(--violet);
+  outline-offset: 0;
+}
+.scroll {
+  position: relative;
+  flex: 1;
+  display: grid;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: auto;
+  scrollbar-color: var(--pad) transparent;
+}
+/* Both layers must break their lines at the same places: everything that decides about that is here. */
+.words {
+  grid-area: 1 / 1;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: var(--sheet-top, 1.5rem) var(--sheet-side, 1.6rem) var(--sheet-bottom, 2rem);
+  border: 0;
+  border-radius: 0;
+  font-family: var(--font-epilogue), "Loadout Script", system-ui, sans-serif;
+  font-size: var(--sheet-size, 1.0625rem);
+  font-weight: 400;
+  font-style: normal;
+  font-variant-ligatures: none;
+  line-height: 1.68;
+  letter-spacing: 0;
+  word-spacing: 0;
+  text-align: start;
+  text-indent: 0;
+  text-transform: none;
+  text-wrap: wrap;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: none;
+  tab-size: 4;
+  unicode-bidi: plaintext;
+}
+.paper[data-even] .words {
+  font-family: var(--even);
+  font-size: calc(var(--sheet-size, 1.0625rem) * 0.9);
+  line-height: 1.75;
+}
+.layer {
+  color: var(--ink);
+  pointer-events: none;
+}
+.field {
+  height: 100%;
+  resize: none;
+  overflow: hidden;
+  outline: none;
+  appearance: none;
+  background: none;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: var(--ink);
+}
+.field[data-bare] {
+  overflow: auto;
+  color: var(--ink);
+  -webkit-text-fill-color: currentcolor;
+}
+.field::placeholder {
+  color: var(--muted);
+  -webkit-text-fill-color: var(--muted);
+  opacity: 1;
+}
+.field::selection {
+  background: color-mix(in srgb, var(--violet) 34%, transparent);
+  -webkit-text-fill-color: transparent;
+}
+.field[data-bare]::selection {
+  -webkit-text-fill-color: currentcolor;
+}
+
+/* The highlighter. It may not take any room, or the two layers drift apart. */
+.layer mark {
+  position: relative;
+  padding-block: 0.2em 0.08em;
+  border-radius: 0.14em 0.3em 0.18em 0.32em;
+  background: linear-gradient(var(--mark), var(--mark)) no-repeat 0 0 / 100% 100%;
+  color: var(--on-mark);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+/* Noticed, not wrong: underlined instead of filled. */
+.layer mark[data-kinds="addresses"],
+.layer mark[data-kinds="capitals"],
+.layer mark[data-kinds="chosen"] {
+  background: none;
+  color: inherit;
+  text-decoration: underline var(--mark-deep) 0.17em;
+  text-underline-offset: 0.2em;
+  text-decoration-skip-ink: none;
+}
+.layer mark[data-kinds="gone"] {
+  background-image: linear-gradient(var(--gone), var(--gone));
+  color: var(--on-gone);
+}
+/* A character without width gets a pin. */
+.layer mark[data-kinds~="hidden"]::before {
+  content: "";
+  position: absolute;
+  inset-block: -0.12em -0.1em;
+  inset-inline-start: -2px;
+  width: 4px;
+  background: var(--mark-deep);
+  box-shadow: 0 0 0 1.5px var(--on-mark);
+}
+.layer mark[data-kinds~="lookAlikes"],
+.layer mark[data-kinds~="styled"] {
+  box-shadow: 0 0.16em 0 0 var(--on-mark);
+}
+.layer i {
+  display: inline-block;
+  position: absolute;
+  height: 1.5em;
+  width: 2.6rem;
+  background: linear-gradient(var(--mark), var(--mark)) no-repeat 0 0 / 100% 100%;
+  border-radius: 0.14em 0.3em 0.18em 0.32em;
+}
+.layer i[data-kinds~="hardWraps"] {
+  width: 0.7rem;
+  margin-inline-start: 0.2rem;
+}
+.layer [data-lit] {
+  outline: 2.5px solid var(--violet);
+  outline-offset: 1px;
+  z-index: 1;
+}
+
+.layer[data-entrance] :is(mark, i) {
+  animation: stroke 200ms var(--ease) backwards;
+  animation-delay: calc(180ms + var(--n) * 26ms);
+}
+@keyframes stroke {
+  from {
+    background-size: 0% 100%;
+  }
+}
+.layer :is(mark, i)[data-leaving] {
+  background-size: 0% 100%;
+  background-position: 100% 0;
+  transition: background-size 180ms var(--ease);
+  transition-delay: calc(min(var(--n), 14) * 9ms);
+}
+.layer mark[data-leaving] {
+  color: var(--ink);
+}
+.layer mark[data-leaving]::before {
+  opacity: 0;
+}
+.layer mark[data-leaving][data-kinds~="doubledLines"],
+.layer mark[data-leaving][data-kinds~="doubledWords"],
+.layer mark[data-leaving][data-kinds~="html"] {
+  color: transparent;
+  transition:
+    background-size 180ms var(--ease),
+    color 180ms var(--ease);
+}
+:global(html[dir="rtl"]) .layer :is(mark, i) {
+  background-position: 100% 0;
+}
+:global(html[dir="rtl"]) .layer :is(mark, i)[data-leaving] {
+  background-position: 0 0;
+}
+
+@media (forced-colors: active) {
+  .layer {
+    visibility: hidden;
+  }
+  .field {
+    color: CanvasText;
+    -webkit-text-fill-color: currentcolor;
+  }
+}

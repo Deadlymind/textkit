@@ -1,0 +1,59 @@
+.rhythm {
+  padding-block: clamp(4.5rem, 9vw, 8.5rem) 0;
+}
+.head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 1.25rem 4rem;
+}
+.head h2 {
+  max-width: 12ch;
+  font-size: clamp(2.1rem, 4.6vw, 4.25rem);
+  letter-spacing: -0.05em;
+  line-height: 0.98;
+}
+.head p {
+  max-width: 30rem;
+  color: var(--muted);
+}
+.bars {
+  height: clamp(13rem, 27vw, 24rem);
+  margin-top: 2.5rem;
+}
+.said {
+  display: grid;
+  grid-template-columns: 11.75rem minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 1rem 2rem;
+  margin-top: 1.5rem;
+}
+.words {
+  padding-top: 0.2rem;
+  font-size: 1.375rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+  color: var(--violet);
+}
+.said blockquote {
+  min-height: 3.9em;
+  font-size: clamp(1.25rem, 2.1vw, 1.85rem);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 860px) {
+  .head {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .said {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+    justify-items: start;
+  }
+  .bars {
+    margin-inline: calc(var(--side) * -0.4);
+  }
+}

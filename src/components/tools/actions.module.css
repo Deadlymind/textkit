@@ -1,0 +1,40 @@
+.send {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.7rem;
+  border: 1.5px solid transparent;
+  border-radius: 3px;
+  background: none;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.send:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--violet) 14%, transparent);
+}
+.send:disabled {
+  opacity: 0.55;
+}
+@media (max-width: 760px) {
+  .send {
+    display: none;
+  }
+  /* Only the icon fits; the word is still there for those who listen. */
+  .download > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .download {
+    width: 2.75rem;
+    padding: 0;
+  }
+  .next {
+    flex: 1;
+  }
+}
