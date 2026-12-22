@@ -101,8 +101,14 @@ describe("analyzeText", () => {
     expect(stats.charactersNoSpaces).toBe(50);
     expect(stats.sentences).toBe(3);
     expect(stats.paragraphs).toBe(2);
-    expect(stats.lines).toBe(4);
+    expect(stats.lines).toBe(3);
     expect(stats.longestWord).toBe("paragraph");
+  });
+
+  it.each(["\n", "\r\n", "\r"])("counts blank lines and treats a final %j as a terminator", (eol) => {
+    expect(analyzeText("one" + eol).lines).toBe(1);
+    expect(analyzeText("one" + eol + eol).lines).toBe(2);
+    expect(analyzeText(["one", "", "two"].join(eol)).lines).toBe(3);
   });
 
   it("works out reading and speaking time", () => {
