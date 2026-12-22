@@ -531,22 +531,34 @@ async function faults(page: Page, name: string, always = false): Promise<string[
   // A drawer needs a moment to get out of the way when the page changes its layout.
   await page.waitForTimeout(450);
   await stretch(page);
+  // Rows that measure themselves do so when their room changes, not when a test changes the words.
+  const room = page.viewportSize();
+  if (room) await page.setViewportSize({ ...room, width: room.width - 1 });
   await page.waitForTimeout(150);
   const found = [...(await overflow(page)), ...(await crowded(page))].map((one) => `${name}: ${one}`);
   if (always || found.length) await shoot(page, `app-long-${name}`);
   return found;
 }
 
-const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).first().click();
+/** The words may have become longer by then, but they still begin the same way. */
+const press = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) }).first().click();
 const states: [name: string, address: string, sizes: Size[], reach: (page: Page) => Promise<unknown>][] = [
-  ["fixed", "/", ["phone", "desktop"], (page) => press(page, "Fix everything")],
+  [
+    "fixed",
+    "/",
+    ["phone", "desktop"],
+    async (page) => {
+      await press(page, "Fix everything");
+      await expect(page.getByRole("heading", { name: "Nothing left to fix." })).toBeVisible();
+    },
+  ],
   [
     "chain",
     "/",
     ["phone", "tablet", "desktop"],
     async (page) => {
       await press(page, "Fix everything");
-      await page.getByRole("link", { name: "Open in the text cleaner" }).click();
+      await page.getByRole("link", { name: /^Open in the text cleaner/ }).click();
       await expect(chips(page)).toHaveCount(3);
     },
   ],
@@ -562,6 +574,8 @@ for (const [name, address, where, reach] of states) {
     test(`longer words fit into "${name}" on a ${size}`, async ({ page }) => {
       await page.setViewportSize(sizes[size]);
       await open(page, address);
+      await settle(page);
+      await stretch(page);
       await reach(page);
       expect(await faults(page, `${name}-${size}`, true)).toEqual([]);
     });
