@@ -77,14 +77,16 @@
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
-[data-main] a > span {
+.letters [data-main] a > span,
+.found [data-main] a > span {
   display: inline-block;
   font-size: 1.3125rem;
   font-weight: 800;
   letter-spacing: -0.04em;
   line-height: 1.15;
 }
-[data-main] small {
+.letters [data-main] small,
+.found [data-main] small {
   display: block;
   margin: 0.05rem 0 0.35rem;
   line-height: 1.4;

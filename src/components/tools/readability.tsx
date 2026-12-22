@@ -17,7 +17,7 @@ import { Actions } from "./actions";
 import { Bench } from "./bench";
 import { PathBar } from "./path-bar";
 import s from "./readability.module.css";
-import { textPane, useWorkingText } from "./text-pane";
+import { lengthOf, TextSheet, useWorkingText } from "./text-pane";
 import { useTextIntake } from "./use-text";
 
 const COLUMNS = 60;
@@ -123,15 +123,13 @@ export function Readability() {
         side={side}
         onSide={setSide}
         sheets={[
-          textPane({
-            note: work.sample ? t("a sample, paste your own over it") : undefined,
-            text,
-            onType: (typed) => desk.type(typed, folded),
+          {
+            id: "text",
+            name: t("Text"),
+            note: work.sample ? t("a sample, paste your own over it") : lengthOf(text),
             strip,
-            layers,
-            lit: "chosen",
-            field: sheet,
-          }),
+            body: <TextSheet text={text} onType={(typed) => desk.type(typed, folded)} layers={layers} lit="chosen" field={sheet} />,
+          },
         ]}
         result={{
           id: "result",
