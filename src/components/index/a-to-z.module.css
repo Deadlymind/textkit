@@ -110,3 +110,10 @@
 .found li + li {
   border-top: 1px solid var(--pad);
 }
+/* The smallest phones: “Leesbaarheidscontrole” stays whole. */
+@media (max-width: 350px) {
+  .letters [data-main] a > span,
+  .found [data-main] a > span {
+    font-size: 1.2rem;
+  }
+}

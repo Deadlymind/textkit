@@ -198,3 +198,9 @@
     min-height: 0;
   }
 }
+/* The smallest phones: “Lateinischer Kleinbuchstabe p” has long words. */
+@media (max-width: 400px) {
+  .figure {
+    gap: 1.1rem;
+  }
+}
