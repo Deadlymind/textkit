@@ -219,3 +219,12 @@
     animation: none;
   }
 }
+
+/* The tiles of the tools are narrow on a phone: a long name is parted with a hyphen there. */
+@media (max-width: 400px) {
+  html:not([lang="en"]) li > a.rounded-lg > span.min-w-0 {
+    font-size: 12.5px;
+    hyphens: auto;
+    hyphenate-limit-chars: 12 5 5;
+  }
+}
