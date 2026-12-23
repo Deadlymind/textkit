@@ -66,7 +66,7 @@
   "Could not process this text.": "Impossibile elaborare questo testo.",
   "Could not read": "Impossibile leggere",
   "Could not read {file}.": "Impossibile leggere {file}.",
-  "Count": "Conteggio",
+  "Count": "Volte",
   "Count the ending towards the limit": "Includi la parte finale nel limite",
   "Count words and characters, convert case, sort and deduplicate lines, find and replace with regex, compare two texts, clean up messy text, generate lorem ipsum and slugs, and extract emails and links. Free, private and processed entirely in your browser.": "Conta parole e caratteri, confronta testi ed elimina righe duplicate. Genera Lorem ipsum e slug o estrai indirizzi email e link. Tutto gratis nel browser, senza caricare il testo su un server.",
   "Count words, characters with and without spaces, sentences, paragraphs and lines. See reading and speaking time, keyword density, and how your text fits post, SMS and SEO length limits.": "Conta parole, caratteri con e senza spazi, frasi, paragrafi e righe. Verifica tempi di lettura e parlato, densità delle parole chiave e limiti per post, SMS e SEO.",
