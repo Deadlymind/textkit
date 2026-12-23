@@ -10,6 +10,7 @@ import { StepPanel } from "@/components/options/panel";
 import { t } from "@/i18n";
 import { diagnostic, number } from "@/lib/presentation";
 import type { Job } from "@/lib/text/engine";
+import { truncateText } from "@/lib/text/transform";
 import { doesNothing, type Stage, type Step, type StepOf, type StepOptions, type StepResults, type StepTool } from "@/lib/text/steps";
 import type { ToolSlug } from "@/lib/tools";
 import { useLocale } from "@/use-locale";
@@ -107,8 +108,18 @@ export function lengthNote(before: string, after: string): string {
   return was > is ? t("{words}, {n} fewer", { words: now, n: number(was - is) }) : t("{words}, {n} more", { words: now, n: number(is - was) });
 }
 
+/** The first words of a result, for tools whose answer is the text itself. */
+export function Glimpse({ text }: { text: string }) {
+  const [line] = text.slice(0, 400).trimStart().split("\n", 1);
+  return (
+    <span data-user-content="" dir="auto">
+      {truncateText(line, { limit: 24, unit: "characters", ellipsis: "…", countEllipsis: true, wordBoundary: true, perLine: false })}
+    </span>
+  );
+}
+
 /** The frame shared by all tools that change a text: text, options, result and the chain they belong to. */
-export function StepBench<T extends StepTool>({ bench, lead, about, layers, textName, resultName, placeholder, resultPlaceholder, evenResult, views = ["plain", "changes"], list, listName, note }: {
+export function StepBench<T extends StepTool>({ bench, lead, about, layers, textName, resultName, placeholder, resultPlaceholder, evenResult, views = ["plain", "changes"], list, listName, note, answer }: {
   bench: StepBenchState<T>;
   /** Above the options, such as a choice between several jobs of one page. */
   lead?: ReactNode;
@@ -126,6 +137,8 @@ export function StepBench<T extends StepTool>({ bench, lead, about, layers, text
   listName?: string;
   /** What to say about the result instead of its length. */
   note?: string;
+  /** The same for phones, where it stands beside the text while the result is out of sight. */
+  answer?: ReactNode;
 }) {
   const desk = useDesk();
   const { strip, field, put } = useTextIntake();
@@ -162,6 +175,7 @@ export function StepBench<T extends StepTool>({ bench, lead, about, layers, text
     ) : (
       said
     ),
+    answer: slow || error ? null : (answer ?? note),
     extra: open.length > 1 ? <ViewSwitch views={open} view={view} listName={listName} onView={setView} /> : null,
     body: error ? (
       <p className={s.error} role="alert">
@@ -203,7 +217,7 @@ export function StepBench<T extends StepTool>({ bench, lead, about, layers, text
             <StepPanel step={bench.step} onChange={bench.set} result={result} />
           </div>
         }
-        actions={<Actions slug={slug} output={error ? "" : output} file={`${exportName(desk.state.name, about)}.txt`} crlf={desk.state.crlf} onContinue={onContinue} />}
+        actions={<Actions slug={slug} output={error ? "" : output} file={`${exportName(desk.state.name, about)}.txt`} form={desk.state} onContinue={onContinue} />}
       />
     </>
   );

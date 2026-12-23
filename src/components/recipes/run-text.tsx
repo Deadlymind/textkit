@@ -16,6 +16,7 @@ import { fileName, save, useCommands } from "@/kit";
 import { diagnostic } from "@/lib/presentation";
 import { recipeSample } from "@/lib/samples";
 import { newId } from "@/lib/shelf";
+import { evenEnds } from "@/lib/text/ends";
 import type { Step } from "@/lib/text/steps";
 import { homeOfStep, toolHref, type ToolSlug } from "@/lib/tools";
 import { useLocale } from "@/use-locale";
@@ -28,6 +29,8 @@ export interface OneText {
   setText: (text: string | null) => void;
   run: ChainRun;
   sample: boolean;
+  /** It is the text on the desk, with everything that belongs to it there. */
+  fromDesk: boolean;
 }
 
 /**
@@ -41,16 +44,16 @@ export function useOneText(steps: readonly Step[], sample: ToolSlug | "pdf"): On
   const onDesk = useChain("recipe-desk", state.text ?? "", state.text === null ? none : state.steps, language).text;
   const text = typed ?? (state.text === null ? recipeSample(sample, language) : onDesk);
   const run = useChain("recipe-text", text, steps, language);
-  return { text, setText, run, sample: typed === null && state.text === null };
+  return { text, setText, run, sample: typed === null && state.text === null, fromDesk: typed === null && state.text !== null };
 }
 
 export function RunText({ name, steps, one }: { name: string; steps: readonly Step[]; one: OneText }) {
   useLocale();
   const router = useRouter();
   const desk = useDesk();
-  const { text, setText, run, sample } = one;
-  const file = fileName(exportName(null, name), "txt");
-  const download = () => save(textBlob(run.text), file);
+  const { text, setText, run, sample, fromDesk } = one;
+  const file = fileName(exportName(fromDesk ? desk.state.name : null, name), "txt");
+  const download = () => save(textBlob(run.text, fromDesk ? desk.state : undefined), file);
   const useful = run.text !== "" && !run.error;
   const slow = useSlow(run.pending);
   useCommands([
@@ -59,12 +62,13 @@ export function RunText({ name, steps, one }: { name: string; steps: readonly St
   ]);
   const paste = async () => {
     const pasted = await pasteText();
-    if (pasted) setText(pasted);
+    if (pasted) setText(evenEnds(pasted));
   };
   const toTools = () => {
     const kept = steps.map((step) => ({ ...step, id: newId() }));
-    desk.put(text);
-    desk.setSteps(kept, text);
+    // The text on the desk stays there, and the recipe goes on where its steps end.
+    if (!fromDesk) desk.put(text);
+    desk.setSteps(fromDesk ? [...desk.state.steps, ...kept] : kept, text);
     desk.edit(kept.at(-1)?.id ?? null);
     router.push(toolHref(kept.length ? homeOfStep[kept[kept.length - 1].tool] : "text-cleaner"));
   };

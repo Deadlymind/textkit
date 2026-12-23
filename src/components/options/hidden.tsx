@@ -27,8 +27,8 @@ export function HiddenPanel({ options, onChange, result }: PanelProps<"hidden">)
       </Group>
       <Group title={t("Leave alone")}>
         <Check
-          label={t("Spaces that belong there")}
-          hint={t("Non-breaking spaces before French punctuation and inside numbers.")}
+          label={t("What belongs there")}
+          hint={t("The gap in 10 kg and « oui », wide signs in Japanese, direction marks in Arabic.")}
           checked={options.keepTypography}
           onChange={(keepTypography) => onChange({ keepTypography })}
         />

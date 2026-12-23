@@ -91,6 +91,14 @@
   color: var(--alarm);
   font-weight: 600;
 }
+.missing {
+  max-width: 44rem;
+  padding-block: 0.9rem 0.8rem;
+  font-weight: 600;
+}
+.recipe > .keep {
+  justify-self: start;
+}
 .steps {
   display: grid;
   border-top: 1px solid var(--sheet-line);

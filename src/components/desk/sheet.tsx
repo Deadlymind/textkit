@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { memo, useMemo, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { glide } from "@/lib/motion";
 import type { FindingKind } from "@/lib/text/findings";
-import { flatten, type Layer, type Piece } from "@/lib/text/marks";
+import { flatten, partsOf, type Layer, type Part, type Piece } from "@/lib/text/marks";
 import s from "./sheet.module.css";
 
 /** What a mark on the sheet can mean. */
@@ -18,7 +18,48 @@ const isBare = (words: string) => !/[\p{Zs}\u2800\u3164\uffa0\u115f\u1160]/u.tes
 /** Marks on things that take no room: they get a bar of their own. */
 const isBreak = (piece: Piece<MarkKind>) => piece.kinds.some((kind) => kind === "blankGaps" || kind === "hardWraps");
 
-function paint(text: string, pieces: readonly Piece<MarkKind>[], lit: MarkKind | null, leaving: ReadonlySet<MarkKind> | null): ReactNode[] {
+interface PaintedProps extends Part<MarkKind> {
+  lit: MarkKind | null;
+  leaving: ReadonlySet<MarkKind> | null;
+}
+
+/** A few paragraphs with their marks. They are only drawn again when something about them has changed. */
+const Painted = memo(
+  function Painted({ text, pieces, before, lit, leaving }: PaintedProps) {
+    return <span>{paint(text, pieces, before, lit, leaving)}</span>;
+  },
+  (a, b) =>
+    a.text === b.text &&
+    a.before === b.before &&
+    a.lit === b.lit &&
+    a.leaving === b.leaving &&
+    a.pieces.length === b.pieces.length &&
+    a.pieces.every((piece, index) => {
+      const other = b.pieces[index];
+      return piece.from === other.from && piece.to === other.to && piece.kinds.join() === other.kinds.join();
+    }),
+);
+
+function PaintedText({ text, pieces, lit, leaving }: { text: string; pieces: readonly Piece<MarkKind>[]; lit: MarkKind | null; leaving: ReadonlySet<MarkKind> | null }) {
+  // A part is known by its words: a new line at the top moves the others without drawing them again.
+  const seen = new Map<string, number>();
+  return partsOf(text, pieces).map((part) => {
+    const twin = seen.get(part.text) ?? 0;
+    seen.set(part.text, twin + 1);
+    const holds = (test: (kind: MarkKind) => boolean) => part.pieces.some((piece) => piece.kinds.some(test));
+    return (
+      <Painted
+        key={`${twin} ${part.text}`}
+        {...part}
+        before={Math.min(60, part.before)}
+        lit={lit && holds((kind) => kind === lit) ? lit : null}
+        leaving={leaving && holds((kind) => leaving.has(kind)) ? leaving : null}
+      />
+    );
+  });
+}
+
+function paint(text: string, pieces: readonly Piece<MarkKind>[], before: number, lit: MarkKind | null, leaving: ReadonlySet<MarkKind> | null): ReactNode[] {
   const nodes: ReactNode[] = [];
   let at = 0;
   pieces.forEach((piece, index) => {
@@ -28,7 +69,7 @@ function paint(text: string, pieces: readonly Piece<MarkKind>[], lit: MarkKind |
       "data-kinds": piece.kinds.join(" "),
       "data-lit": (lit && piece.kinds.includes(lit)) || undefined,
       "data-leaving": (leaving && piece.kinds.every((kind) => leaving.has(kind))) || undefined,
-      style: { "--n": Math.min(index, 60) } as CSSProperties,
+      style: { "--n": Math.min(before + index, 60) } as CSSProperties,
     };
     if (isBreak(piece) && !words.trim()) {
       // One bar per line break, at the start of a blank line and at the end of any other.
@@ -44,8 +85,7 @@ function paint(text: string, pieces: readonly Piece<MarkKind>[], lit: MarkKind |
     }
     at = piece.to;
   });
-  // The last line break of a text only makes a line when something follows it.
-  nodes.push(`${text.slice(at)}\u200b`);
+  if (at < text.length) nodes.push(text.slice(at));
   return nodes;
 }
 
@@ -82,7 +122,9 @@ export function Sheet({ label, text, onType, onReplace, layers = nothing, lit = 
       <div className={s.scroll} data-sheet="">
         {marked ? (
           <div aria-hidden="true" translate="no" dir="auto" className={`${s.words} ${s.layer}`} data-entrance={entrance || undefined}>
-            {paint(text, pieces, lit, leaving)}
+            <PaintedText text={text} pieces={pieces} lit={lit} leaving={leaving} />
+            {/* The last line break of a text only makes a line when something follows it. */}
+            {"\u200b"}
           </div>
         ) : null}
         <textarea

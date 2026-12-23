@@ -3,6 +3,7 @@ import { Epilogue } from "next/font/google";
 import { DeskWait } from "@/components/desk/desk-wait";
 import { ThemeProvider } from "@/components/shell/theme";
 import { Kit } from "@/kit";
+import { DesignArrives } from "@/design/arrive";
 import { Arrive } from "@/kit/Arrive";
 import { siteConfig, socialImage } from "@/lib/site";
 import { toolHref, tools } from "@/lib/tools";
@@ -58,6 +59,9 @@ const pages = [
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" suppressHydrationWarning className={epilogue.variable}>
+      <head>
+        <DesignArrives here="new" />
+      </head>
       <body>
         <Arrive />
         <DeskWait />

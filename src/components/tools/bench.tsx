@@ -13,6 +13,8 @@ export interface PaneSpec {
   name: string;
   /** A few words beside the heading, such as the number of words. */
   note?: ReactNode;
+  /** The result in a few words. Phones show it beside the text, because the result itself is behind another tab. */
+  answer?: ReactNode;
   /** More controls on the right of the heading. */
   extra?: ReactNode;
   body: ReactNode;
@@ -24,7 +26,7 @@ export interface PaneSpec {
 
 type Layout = "step" | "compare" | "make";
 
-function Pane({ pane, place, shown }: { pane: PaneSpec; place: "text" | "other" | "result"; shown: boolean }) {
+function Pane({ pane, place, shown, answer }: { pane: PaneSpec; place: "text" | "other" | "result"; shown: boolean; answer?: ReactNode }) {
   return (
     <section className={s.pane} data-place={place} data-shown={shown || undefined} aria-label={pane.name}>
       <header className={s.head}>
@@ -32,6 +34,11 @@ function Pane({ pane, place, shown }: { pane: PaneSpec; place: "text" | "other" 
         {pane.note ? (
           <p className={s.note} aria-live="polite">
             {pane.note}
+          </p>
+        ) : null}
+        {answer ? (
+          <p className={s.answer} aria-live="polite">
+            {answer}
           </p>
         ) : null}
         {pane.extra ? <div className={s.extra}>{pane.extra}</div> : null}
@@ -45,32 +52,36 @@ function Pane({ pane, place, shown }: { pane: PaneSpec; place: "text" | "other" 
 }
 
 /**
- * Sheets that lie side by side begin on one line. Where long words send a part of one head into a
- * second row, the heads beside it grow along. What comes back belongs on the table around them.
+ * Sheets that lie side by side begin on one line and end on one. Where long words send a part of one
+ * head or one row of buttons into a second line, those beside it grow along. What comes back belongs
+ * on the table around them.
  */
-function useLevelHeads(language: string): RefObject<HTMLDivElement | null> {
+function useLevelSheets(language: string): RefObject<HTMLDivElement | null> {
   const table = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const around = table.current;
     if (!around) return;
-    const heads = [s.head, s.optionsHead].flatMap((name) => [...around.getElementsByClassName(name)]).filter((head) => head instanceof HTMLElement);
+    const all = (...names: string[]) => names.flatMap((name) => [...around.getElementsByClassName(name)]).filter((one) => one instanceof HTMLElement);
+    const heads = all(s.head, s.optionsHead);
+    const feet = all(s.strip, s.actions);
     const level = () => {
-      const rows = new Map<number, HTMLElement[]>();
-      for (const head of heads) {
-        head.style.minHeight = "";
-        delete head.dataset.tall;
-        const top = Math.round(head.parentElement?.getBoundingClientRect().top ?? 0);
-        rows.set(top, [...(rows.get(top) ?? []), head]);
+      const rows = new Map<string, HTMLElement[]>();
+      for (const one of [...heads, ...feet]) {
+        one.style.minHeight = "";
+        delete one.dataset.tall;
+        const box = one.parentElement?.getBoundingClientRect();
+        const row = heads.includes(one) ? `from ${Math.round(box?.top ?? 0)}` : `to ${Math.round(box?.bottom ?? 0)}`;
+        rows.set(row, [...(rows.get(row) ?? []), one]);
       }
       // A phone shows one sheet at a time.
       if (window.matchMedia("(max-width: 760px)").matches) return;
       for (const row of rows.values()) {
-        const same = new Set(row.map((head) => head.offsetHeight)).size < 2;
+        const same = new Set(row.map((one) => one.offsetHeight)).size < 2;
         if (same) continue;
-        for (const head of row) head.dataset.tall = "";
-        const most = Math.max(...row.map((head) => head.offsetHeight));
+        for (const one of row) one.dataset.tall = "";
+        const most = Math.max(...row.map((one) => one.offsetHeight));
         // The highest one stays free, so that it is noticed when it needs less again.
-        for (const head of row) if (head.offsetHeight < most) head.style.minHeight = `${most}px`;
+        for (const one of row) if (one.offsetHeight < most) one.style.minHeight = `${most}px`;
       }
     };
     level();
@@ -79,7 +90,7 @@ function useLevelHeads(language: string): RefObject<HTMLDivElement | null> {
       cancelAnimationFrame(next);
       next = requestAnimationFrame(level);
     });
-    for (const head of heads) observer.observe(head);
+    for (const one of [...heads, ...feet]) observer.observe(one);
     return () => {
       cancelAnimationFrame(next);
       observer.disconnect();
@@ -108,7 +119,7 @@ export function Bench({ sheets = [], result, options, optionsName, actions, belo
   side?: string;
   onSide?: (id: string) => void;
 }) {
-  const table = useLevelHeads(useLocale());
+  const table = useLevelSheets(useLocale());
   const id = useId();
   const [ownSide, setOwnSide] = useState(sheets[0]?.id ?? result.id);
   const side = chosenSide ?? ownSide;
@@ -133,7 +144,7 @@ export function Bench({ sheets = [], result, options, optionsName, actions, belo
         </div>
       ) : null}
       {sheets.map((pane, index) => (
-        <Pane key={pane.id} pane={pane} place={index ? "other" : "text"} shown={side === pane.id} />
+        <Pane key={pane.id} pane={pane} place={index ? "other" : "text"} shown={side === pane.id} answer={result.answer} />
       ))}
       <section
         ref={drawer}

@@ -20,6 +20,14 @@ describe("plain text", () => {
     expect(result.count).toBe(2);
   });
 
+  it("knows where a word ends in Hindi, and that Chinese has no edges to look for", () => {
+    // क is a letter of its own only once: in कि and की it carries a vowel.
+    expect(run("कि क की", { find: "क", replace: "x", wholeWord: true })).toMatchObject({ output: "कि x की", count: 1 });
+    expect(run("红茶和绿茶", { find: "茶", replace: "x", wholeWord: true }).count).toBe(2);
+    expect(run("naïve cafe\u0301 cafe", { find: "cafe", replace: "x", wholeWord: true }).output).toBe("naïve cafe\u0301 x");
+    expect(run("It costs $5 or $50", { find: "$5", replace: "x", wholeWord: true }).output).toBe("It costs x or $50");
+  });
+
   it("treats special characters literally", () => {
     expect(run("a.b a+b (a) $1 a-b", { find: "a.b", replace: "x" }).output).toBe("x a+b (a) $1 a-b");
     expect(run("1+1=2", { find: "1+1", replace: "$&$1" }).output).toBe("$&$1=2");
@@ -56,10 +64,19 @@ describe("regular expressions", () => {
     expect(run("a,b", { regex: true, find: ",", replace: "\\n" }).output).toBe("a\nb");
   });
 
-  it("reports an invalid pattern instead of throwing", () => {
-    const result = run("abc", { regex: true, find: "(unclosed", replace: "" });
-    expect(result.output).toBe("abc");
-    expect(result.error).toBeTruthy();
+  it.each([
+    ["(unclosed", "openGroup"],
+    ["closed)", "closeGroup"],
+    ["[a-z", "openClass"],
+    ["[z-a]", "range"],
+    ["*", "repeat"],
+    ["a{3,1}", "order"],
+    ["(?<a>x)(?<a>y)", "groupName"],
+    ["\\p{Pie}", "property"],
+    ["a\\", "ending"],
+    ["unmatched[", "openClass"],
+  ])("says what is wrong with %s instead of throwing", (find, error) => {
+    expect(run("abc", { regex: true, find, replace: "" })).toMatchObject({ output: "abc", count: 0, error });
   });
 
   it("accepts escapes that strict mode rejects", () => {
@@ -78,6 +95,7 @@ describe("regular expressions", () => {
   it("handles matches of zero length", () => {
     expect(run("abc", { regex: true, find: "", replace: "-" }).output).toBe("abc");
     expect(run("abc", { regex: true, find: "(?=b)", replace: "-" }).output).toBe("a-bc");
+    expect(run("a😀b", { regex: true, find: "x*", replace: "-" })).toMatchObject({ output: "-a-😀-b-", count: 4 });
   });
 });
 

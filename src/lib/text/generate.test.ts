@@ -55,6 +55,20 @@ describe("slugify", () => {
     expect(slugify("Hello World", { ...defaultSlugOptions, separator: "_", lowercase: false })).toBe("Hello_World");
   });
 
+  it("writes umlauts and signs the way the language of the title does", () => {
+    expect(slugify("Größe & Übermut: 50 % mehr")).toBe("groesse-und-uebermut-50-prozent-mehr");
+    expect(slugify("Der Käse und die Straße")).toBe("der-kaese-und-die-strasse");
+    // The page is in English, the word could be from anywhere: the letters just lose their marks.
+    expect(slugify("Zoë naïve")).toBe("zoe-naive");
+    expect(slugify("Le pain & la crème pour tous")).toBe("le-pain-et-la-creme-pour-tous");
+    // Nobody has to guess what "plus" is in Japanese.
+    expect(slugify("紅茶とケーキ & コーヒー")).toBe("紅茶とケーキ-コーヒー");
+  });
+
+  it("takes the language from all titles together", () => {
+    expect(slugifyLines("Käse\nDer Kuchen und die Katze\nÖl", defaultSlugOptions)).toBe("kaese\nder-kuchen-und-die-katze\noel");
+  });
+
   it("keeps other alphabets unless ASCII only is on", () => {
     expect(slugify("Привет мир 2026")).toBe("привет-мир-2026");
     expect(slugify("Привет world 2026", { ...defaultSlugOptions, asciiOnly: true })).toBe("world-2026");

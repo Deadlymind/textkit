@@ -1,4 +1,7 @@
+import { guessLanguage } from "./language";
+import { decimalMark, findNumbers, numberValue } from "./numbers";
 import { unescapeText } from "./segment";
+import type { Span } from "./sentences";
 
 export type ExtractKind = "emails" | "urls" | "numbers" | "hashtags" | "mentions";
 
@@ -22,12 +25,16 @@ export interface ExtractResult {
   output: string;
 }
 
-const PATTERNS: Record<ExtractKind, RegExp> = {
-  // The two look behinds start a match only where an address can start, so a long run of letters is read once.
-  emails: /(?<![\p{L}\p{N}_%+-])(?<![\p{L}\p{N}_%+-]\.)[\p{L}\p{N}_%+-]+(?:\.[\p{L}\p{N}_%+-]+)*@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}{2,}/gu,
-  // Chinese and Japanese have no gaps, so a link may follow one of their letters and ends at their punctuation.
-  urls: /(?<![\p{L}\p{N}@.](?<![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]))(?:(?:https?|ftp):\/\/|www\.)[^\s<>"'`{}|\\^\u3000-\u303f\uff00-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65]+/giu,
-  numbers: /(?:(?<![\p{L}\p{N}])-)?(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.\d+)?|(?<![\p{L}\p{N}.])-?\.\d+/gu,
+// The two look behinds start a match only where an address can start, so a long run of letters is read once.
+export const ADDRESS = "(?<![\\p{L}\\p{N}_%+-])(?<![\\p{L}\\p{N}_%+-]\\.)[\\p{L}\\p{N}_%+-]+(?:\\.[\\p{L}\\p{N}_%+-]+)*@[\\p{L}\\p{N}-]+(?:\\.[\\p{L}\\p{N}-]+)*\\.\\p{L}{2,}";
+// Chinese and Japanese have no gaps, so a link may follow one of their letters and ends at their punctuation.
+export const LINK =
+  "(?<![\\p{L}\\p{N}@.](?<![\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}]))(?:(?:[Hh][Tt][Tt][Pp][Ss]?|[Ff][Tt][Pp])://|[Ww]{3}\\.)(?=[\\p{L}\\p{N}[])" +
+  "[^\\s<>\"'`{}|\\\\^\\u3000-\\u303f\\uff00-\\uff0f\\uff1a-\\uff20\\uff3b-\\uff40\\uff5b-\\uff65]+";
+
+const PATTERNS: Record<Exclude<ExtractKind, "numbers">, RegExp> = {
+  emails: new RegExp(ADDRESS, "gu"),
+  urls: new RegExp(LINK, "gu"),
   hashtags: /(?<![\p{L}\p{N}_&\/])#[\p{L}\p{N}_]*[\p{L}_][\p{L}\p{N}\p{M}_]*/gu,
   mentions: /(?<![\p{L}\p{N}_@.\/])@[A-Za-z0-9_](?:[A-Za-z0-9_.]*[A-Za-z0-9_])?/gu,
 };
@@ -50,24 +57,25 @@ export function trimUrl(url: string): string {
   return url.slice(0, end);
 }
 
-/** Where the matches are, in order. */
-export function findPlaces(text: string, kind: ExtractKind, limit = Infinity): { from: number; to: number }[] {
-  const places: { from: number; to: number }[] = [];
+/** Where the matches are, in order. The language of the page only helps with a number like 1.234. */
+export function findPlaces(text: string, kind: ExtractKind, limit = Infinity, language?: string): Span[] {
+  if (kind === "numbers") return findNumbers(text, decimalMark(text, guessLanguage(text) ?? language), limit);
+  const places: Span[] = [];
   const pattern = PATTERNS[kind];
   pattern.lastIndex = 0;
   for (let match = pattern.exec(text); match && places.length < limit; match = pattern.exec(text)) {
     const value = kind === "urls" ? trimUrl(match[0]) : match[0];
-    if (kind !== "urls" || value.length > 4) places.push({ from: match.index, to: match.index + value.length });
+    places.push({ from: match.index, to: match.index + value.length });
   }
   return places;
 }
 
-export function findAll(text: string, kind: ExtractKind): string[] {
-  return findPlaces(text, kind).map(({ from, to }) => text.slice(from, to));
+export function findAll(text: string, kind: ExtractKind, language?: string): string[] {
+  return findPlaces(text, kind, Infinity, language).map(({ from, to }) => text.slice(from, to));
 }
 
 export function extract(text: string, options: ExtractOptions, language?: string): ExtractResult {
-  const found = findAll(text, options.kind);
+  const found = findAll(text, options.kind, language);
   let items = found;
   if (options.unique) {
     const seen = new Set<string>();
@@ -81,8 +89,8 @@ export function extract(text: string, options: ExtractOptions, language?: string
   }
   if (options.sort) {
     if (options.kind === "numbers") {
-      const value = (s: string) => Number(s.replace(/,/g, ""));
-      items = items.slice().sort((a, b) => value(a) - value(b));
+      const mark = decimalMark(text, guessLanguage(text) ?? language);
+      items = items.slice().sort((a, b) => numberValue(a, mark) - numberValue(b, mark));
     } else {
       const collator = new Intl.Collator(language, { numeric: true, sensitivity: "accent" });
       items = items.slice().sort(collator.compare);

@@ -3,24 +3,24 @@
 import { Download, FileText, FolderOpen, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { answer } from "@/components/desk/engine-client";
-import { textBlob, type TextFile } from "@/components/desk/files";
+import { textBlob, type FileForm, type TextFile } from "@/components/desk/files";
 import { Button } from "@/components/ui/button";
 import { plural, t } from "@/i18n";
 import { fileName, readableSize, save, toast, useCommands } from "@/kit";
 import { diagnostic, number } from "@/lib/presentation";
 import { sampleFiles } from "@/lib/samples";
 import { countWords } from "@/lib/text/count";
+import { endsOf, evenEnds } from "@/lib/text/ends";
 import type { Step } from "@/lib/text/steps";
 import { useLocale } from "@/use-locale";
 import s from "./recipes.module.css";
 
 /** A file on the pile, read and with the line breaks every tool expects. */
-export interface Pile {
+export interface Pile extends FileForm {
   id: string;
   name: string;
   text: string;
   size: number;
-  crlf: boolean;
 }
 
 interface Outcome {
@@ -37,7 +37,7 @@ interface Outcome {
 export const mostFiles = 300;
 const mostBytes = 150_000_000;
 
-export const toPile = (opened: TextFile, id: string): Pile => ({ id, name: opened.file.name, text: opened.text.replace(/\r\n?/g, "\n"), size: opened.file.size, crlf: opened.text.includes("\r\n") });
+export const toPile = (opened: TextFile, id: string): Pile => ({ id, name: opened.file.name, text: evenEnds(opened.text), size: opened.file.size, crlf: endsOf(opened.text) === "\r\n", mark: opened.mark });
 
 /** Whether so many files still fit into the memory of a browser tab; says so when they do not. */
 export function roomFor(files: readonly { size: number }[]): boolean {
@@ -63,7 +63,7 @@ export function RunFiles({ name, steps, files, onPick, onClear }: {
   onClear: () => void;
 }) {
   const language = useLocale();
-  const samples = useMemo<Pile[]>(() => sampleFiles(language).map((file, index) => ({ ...file, id: `sample-${index}`, size: new Blob([file.text]).size, crlf: false })), [language]);
+  const samples = useMemo<Pile[]>(() => sampleFiles(language).map((file, index) => ({ ...file, id: `sample-${index}`, size: new Blob([file.text]).size })), [language]);
   const pile = files ?? samples;
   const [outcomes, setOutcomes] = useState<ReadonlyMap<string, Outcome>>(new Map());
   const [packing, setPacking] = useState(false);
@@ -104,7 +104,7 @@ export function RunFiles({ name, steps, files, onPick, onClear }: {
       const { zip } = await import("@/lib/text/zip");
       const entries = [];
       for (const file of good) {
-        entries.push({ name: file.name, data: new Uint8Array(await textBlob(outcomeOf(file)?.output ?? "", file.crlf).arrayBuffer()) });
+        entries.push({ name: file.name, data: new Uint8Array(await textBlob(outcomeOf(file)?.output ?? "", file).arrayBuffer()) });
       }
       await pause();
       save(new Blob([zip(entries)], { type: "application/zip" }), fileName(name, "zip"));
@@ -144,7 +144,7 @@ export function RunFiles({ name, steps, files, onPick, onClear }: {
                         ? plural(outcome.after, "changed, {count} word as before", "changed, {count} words as before")
                         : plural(outcome.before, "{count} word, now {after}", "{count} words, now {after}", { after: number(outcome.after) })}
               </span>
-              <Button kind="quiet" icon={Download} bare disabled={!outcome || Boolean(outcome.error)} aria-label={t("Save {file}", { file: file.name })} title={t("Save this file")} onClick={() => save(textBlob(outcome?.output ?? "", file.crlf), file.name)}>
+              <Button kind="quiet" icon={Download} bare disabled={!outcome || Boolean(outcome.error)} aria-label={t("Save {file}", { file: file.name })} title={t("Save this file")} onClick={() => save(textBlob(outcome?.output ?? "", file), file.name)}>
                 {t("Save this file")}
               </Button>
             </li>

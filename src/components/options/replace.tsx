@@ -14,7 +14,7 @@ export function ReplacePanel({ options, onChange, result }: PanelProps<"replace"
         value={options.find}
         onChange={(find) => onChange({ find })}
         placeholder={options.regex ? "(\\d{4})-(\\d{2})-(\\d{2})" : t("Text to look for")}
-        error={result?.error ? `${t("Pattern error:")} ${diagnostic(result.error, "Invalid regular expression")}` : undefined}
+        error={result?.error ? diagnostic(result.error) : undefined}
         even={options.regex}
       />
       <TextBox label={t("Replace with")} value={options.replace} onChange={(replace) => onChange({ replace })} placeholder={options.regex ? "$3/$2/$1" : t("Leave empty to delete the matches")} even={options.regex} />

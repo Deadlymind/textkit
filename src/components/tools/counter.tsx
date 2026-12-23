@@ -187,6 +187,8 @@ export function Counter() {
           id: "result",
           name: t("Counts"),
           note: slow ? t("Working…") : null,
+          // The words of an own text are named beside it already.
+          answer: !stats || slow || !text ? null : work.sample ? plural(stats.words, "{count} word", "{count} words") : plural(stats.characters, "{count} character", "{count} characters"),
           natural: true,
           body: wrong ? (
             <p className={s.error} role="alert">

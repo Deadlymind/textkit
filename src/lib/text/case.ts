@@ -1,4 +1,8 @@
+import { maskCode } from "./code";
+import { guessLanguage } from "./language";
 import { splitLines } from "./segment";
+import { eachSentence, type Span } from "./sentences";
+import { eachWord } from "./words";
 
 export type CaseId =
   | "upper"
@@ -39,26 +43,47 @@ export const caseList: CaseInfo[] = [
   { id: "inverse", label: "iNVERSE cASE", name: "Inverse case", hint: "Swaps capitals and small letters" },
 ];
 
-const SMALL_WORDS = new Set([
-  "a", "an", "and", "as", "at", "but", "by", "en", "for", "if", "in", "nor", "of", "on", "or", "per", "so", "the", "to",
-  "up", "v", "via", "vs", "yet",
-]);
+/** Words that stay small in the middle of a headline, by language. Others have none: Every Word Gets A Capital There. */
+const SMALL_WORDS: Record<string, string> = {
+  en: "a an and as at but by en for if in nor of on or per so the to up v via vs yet",
+  de: "der die das den dem des ein eine einen einem einer eines und oder aber als am an auf aus bei bis durch für gegen im in ins mit nach ohne um unter vom von vor zu zum zur",
+  fr: "le la les un une des du de et ou à au aux en dans par pour sur sous avec sans ni que qui",
+  es: "el la los las un una unos unas de del y e o u a al en con por para sin sobre ni que",
+  it: "il lo la i gli le un uno una di del dello della dei degli delle a al allo alla ai agli alle da dal dalla in nel nella con su sul sulla per tra fra e ed o che",
+  pt: "o a os as um uma uns umas de do da dos das e ou em no na nos nas por pelo pela para com sem sobre que",
+  nl: "de het een van en of in op aan met voor te tot bij om uit naar door over onder",
+  pl: "i w z na do od o u po za ze we oraz a lub",
+  tr: "ve ile ya da de ki veya için",
+  id: "dan di ke dari yang untuk pada dengan atau",
+  ru: "и в на с к о у за от до по из для не или а но",
+  uk: "і й в у на з до від за та або для не а але",
+};
+const smallWords = (language?: string): ReadonlySet<string> => new Set((SMALL_WORDS[language ?? "en"] ?? "").split(" "));
 
 const TITLE_ABBREVIATIONS = new Set(["mr", "mrs", "ms", "dr", "prof", "st", "jr", "sr", "vs", "no", "vol", "ft"]);
 
 const WORD = /[\p{L}\p{N}][\p{L}\p{N}\p{M}'’]*/gu;
 const LETTER = /\p{L}/u;
+/** example.com, notes.txt */
+const NAME_WITH_DOTS = /(?<![\p{L}\p{N}_-])[\p{L}\p{N}_-]{2,}(?:\.[\p{L}\p{N}_-]{2,})+(?![\p{L}\p{N}])/gu;
 
-/** Turkish, Azeri and Lithuanian have capitals of their own: i becomes İ. Everything else follows Unicode. */
-const upper = (text: string, language?: string) => (language ? text.toLocaleUpperCase(language) : text.toUpperCase());
-const lower = (text: string, language?: string) => (language ? text.toLocaleLowerCase(language) : text.toLowerCase());
+/** The language whose rules the letters follow. The page's own is only asked when the text does not tell. */
+const languageOf = (text: string, page?: string): string | undefined => (/[ıİğĞ]/.test(text) ? "tr" : (guessLanguage(text) ?? page));
+
+/** Turkish has capitals of its own: i becomes İ. Everything else follows Unicode. */
+const capital = (text: string, language?: string): string => (language ? text.toLocaleUpperCase(language) : text.toUpperCase());
+const lower = (text: string, language?: string): string => (language ? text.toLocaleLowerCase(language) : text.toLowerCase());
+/** Greek words in capitals have no accents. A capital at the start of a word keeps its own: Ώρα. */
+const upper = (text: string, language?: string): string =>
+  capital(text.replace(/\p{Script=Greek}[\p{Script=Greek}\p{M}]*/gu, (run) => run.toLocaleUpperCase("el")), language);
 
 function upperFirst(word: string, language?: string): string {
-  if (language === "nl" && /^ij/i.test(word)) return `IJ${word.slice(2)}`;
+  // The Dutch ij is one letter: IJsselmeer. The words that begin with it are few, so they show the language too.
+  if (/^ij/i.test(word) && (language === "nl" || /^ij[dklmsvz]/i.test(word))) return `IJ${word.slice(2)}`;
   const first = [...word][0] ?? "";
   // Letters that become two, like ß and ﬁ, give Ss and Fi at the start of a word, not SS and FI.
-  const capital = upper(first, language);
-  return (capital.length > 1 && first.length === 1 ? capital[0] + lower(capital.slice(1), language) : capital) + word.slice(first.length);
+  const big = capital(first, language);
+  return (big.length > 1 && first.length === 1 ? big[0] + lower(big.slice(1), language) : big) + word.slice(first.length);
 }
 
 /** True when the letters in `text` are (almost) all capitals, so its capitalisation carries no meaning. */
@@ -73,68 +98,146 @@ function isShouting(text: string): boolean {
   return capitals > 0 && small <= capitals * 0.1;
 }
 
+/** iPhone, YouTube, McDonald: names that somebody spelled this way on purpose. */
+const isSpelledSo = (word: string): boolean => /\p{Ll}/u.test(word) && /\p{Lu}/u.test(word.slice(1));
+
+/** Links, addresses and file names. They stop working with other capitals. */
+function fixedNames(text: string): Span[] {
+  const places: Span[] = [];
+  if (/[@/]|www\./i.test(text))
+    eachWord(text, (from, to, kind) => {
+      if (kind === "address") places.push({ from, to });
+    });
+  for (const { index, 0: name } of text.matchAll(NAME_WITH_DOTS)) places.push({ from: index, to: index + name.length });
+  return places.sort((a, b) => a.from - b.from);
+}
+
+interface Word {
+  word: string;
+  at: number;
+}
+
+/** The words of a text that have capitals to change: not those in links, addresses, file names and code. */
+function wordsOf(text: string): Word[] {
+  const seen = maskCode(text);
+  const names = fixedNames(seen);
+  let next = 0;
+  const words: Word[] = [];
+  for (const { index: at, 0: word } of seen.matchAll(WORD)) {
+    while (next < names.length && names[next].to <= at) next += 1;
+    if (!(names[next]?.from <= at)) words.push({ word, at });
+  }
+  return words;
+}
+
 /**
  * Headline-style capitals. Articles, short conjunctions and short prepositions stay lower case
  * unless they open or close the line or follow a colon. Words that already carry capitals of
  * their own (iPhone, NASA) and names_like_this are left alone unless the whole line is in capitals.
  */
 export function toTitleCase(text: string, language?: string): string {
-  return splitLines(text)
-    .map((line) => {
-      const shouting = isShouting(line);
-      const matches = [...line.matchAll(WORD)];
-      let out = "";
-      let cursor = 0;
-      matches.forEach((m, i) => {
-        const word = m[0];
-        const at = m.index ?? 0;
-        const between = line.slice(cursor, at);
-        out += between;
-        cursor = at + word.length;
-        const small = lower(word, language);
-        // iPhone and NASA, and names out of a program, which hang together by underscores.
-        const hasOwnCapitals = !shouting && (word.slice(1) !== word.slice(1).toLowerCase() || line[at - 1] === "_" || line[cursor] === "_");
-        const previous = i > 0 ? matches[i - 1][0].toLowerCase() : "";
-        // "Mr. and Mrs.", "vs. the", "U.S. and": the full stop belongs to an abbreviation, not to the end of a clause.
-        const afterAbbreviation = between.startsWith(".") && (/^\p{L}$/u.test(previous) || TITLE_ABBREVIATIONS.has(previous));
-        const opensClause = i === 0 || (!afterAbbreviation && /[:.!?—–]\s*["'“‘(]*$/.test(between));
-        const isLast = i === matches.length - 1;
-        if (hasOwnCapitals) out += word;
-        else if (SMALL_WORDS.has(small) && !opensClause && !isLast) out += small;
-        else out += upperFirst(small, language);
-      });
-      return out + line.slice(cursor);
-    })
-    .join("\n");
+  const own = languageOf(text, language);
+  const small = smallWords(own);
+  const words = wordsOf(text);
+  const parts: string[] = [];
+  let cursor = 0;
+  let line = { from: 0, to: -1, shouting: false };
+  words.forEach(({ word, at }, i) => {
+    const first = at > line.to;
+    if (first) {
+      const from = text.lastIndexOf("\n", at) + 1;
+      const end = text.indexOf("\n", at);
+      const to = end < 0 ? text.length : end;
+      line = { from, to, shouting: isShouting(text.slice(from, to)) };
+    }
+    const end = at + word.length;
+    const little = lower(word, own);
+    // iPhone and NASA, and names out of a program, which hang together by underscores.
+    const hasOwnCapitals = !line.shouting && (word.slice(1) !== word.slice(1).toLowerCase() || text[at - 1] === "_" || text[end] === "_");
+    const before = first ? undefined : words[i - 1];
+    const between = text.slice(before ? before.at + before.word.length : line.from, at);
+    const previous = before?.word.toLowerCase() ?? "";
+    // "Mr. and Mrs.", "vs. the", "U.S. and": the full stop belongs to an abbreviation, not to the end of a clause.
+    const afterAbbreviation = between.startsWith(".") && (/^\p{L}$/u.test(previous) || TITLE_ABBREVIATIONS.has(previous));
+    const opensClause = (first && !/[\p{L}\p{N}]/u.test(between)) || (!afterAbbreviation && /[:.!?—–]\s*["'“‘„«(]*$/.test(between));
+    const isLast = !/[\p{L}\p{N}\ue000\ue001]/u.test(text.slice(end, line.to));
+    parts.push(text.slice(cursor, at), hasOwnCapitals ? word : small.has(little) && !opensClause && !isLast ? little : upperFirst(little, own));
+    cursor = end;
+  });
+  parts.push(text.slice(cursor));
+  return parts.join("");
 }
 
-/** Capital at the start of every sentence and for the word "I". Acronyms survive unless the text is all capitals. */
+/** Longer words that headlines leave small as well. */
+const LITTLE = new Set(["with", "from", "into", "over", "onto", "than", "that", "upon"]);
+
+/** The Way Headlines Are Written: no longer word begins with a small letter. */
+function isHeadline(words: readonly Word[]): boolean {
+  const lettered = words.filter(({ word }) => LETTER.test(word));
+  const small = lettered.some(({ word }, i) => i > 0 && word.length > 3 && /^\p{Ll}/u.test(word) && !LITTLE.has(word) && !isSpelledSo(word));
+  return !small && lettered.slice(1).some(({ word }) => /^\p{Lu}\p{Ll}/u.test(word));
+}
+
+/**
+ * Capital at the start of every sentence and for the word "I". Everything else becomes small in a
+ * text in capitals and in a headline. In an ordinary text it stays, so that names keep theirs, and
+ * in German the nouns do in every text.
+ */
 export function toSentenceCase(text: string, language?: string): string {
+  const own = languageOf(text, language);
   const shouting = isShouting(text);
-  let startOfSentence = true;
-  let out = "";
+  const little = shouting ? lower(text, own) : text;
+  const starts: number[] = [];
+  eachSentence(little.length === text.length ? little : text, (from) => starts.push(from), true);
+  const words = wordsOf(text);
+  const english = !own || own === "en";
+  const parts: string[] = [];
   let cursor = 0;
-  for (const m of text.matchAll(WORD)) {
-    const word = m[0];
-    const at = m.index ?? 0;
-    const between = text.slice(cursor, at);
-    if (/[.!?…।॥۔؟]["'”’»)\]]*\s+["'“‘„«(\[¿¡]*$|[。！？]|[\r\n]\s*["'“‘„«(\[¿¡]*$/.test(between)) startOfSentence = true;
-    out += between;
-    cursor = at + word.length;
-    const small = lower(word, language);
-    const isAcronym = !shouting && word.length > 1 && word === word.toUpperCase() && word !== small;
-    let next = isAcronym ? word : small;
+  let next = 0;
+  let opens = false;
+  let line = { to: -1, lowers: false, shouting: false };
+  words.forEach(({ word, at }, i) => {
+    if (at > line.to) {
+      const end = text.indexOf("\n", at);
+      const to = end < 0 ? text.length : end;
+      let last = i;
+      while (last < words.length && words[last].at < to) last += 1;
+      const here = words.slice(i, last);
+      const letters = here.reduce((sum, one) => sum + one.word.length, 0);
+      const loud = shouting || (here.length > 1 && letters > 12 && isShouting(text.slice(at, to)));
+      line = { to, shouting: loud, lowers: loud || (own !== "de" && isHeadline(here)) };
+    }
+    while (next < starts.length && starts[next] <= at) {
+      opens = true;
+      next += 1;
+    }
+    const end = at + word.length;
+    const small = lower(word, own);
+    const isAcronym = !line.shouting && word.length > 1 && word === word.toUpperCase() && word !== small;
+    const fixed = isAcronym || (!line.shouting && isSpelledSo(word));
+    let result = line.lowers && !fixed ? small : word;
     // The English "I". In other languages a lone i is a word like any other.
-    if (/^i(?:['’](?:m|ll|ve|d))?$/.test(small) && (!language || language === "en" || small.length > 1)) next = upperFirst(small, language);
-    if (startOfSentence) next = upperFirst(next, language);
-    out += next;
-    startOfSentence = false;
-  }
-  return out + text.slice(cursor);
+    if (english && /^i(?:['’](?:m|ll|ve|d))?$/.test(small)) result = upperFirst(small, own);
+    if (opens && !(isSpelledSo(word) && !line.shouting)) result = upperFirst(result, own);
+    // "1. first", "a) first": the capital goes to the word behind the marker.
+    opens = opens && /^(?:\d{1,3}|\p{L})$/u.test(word) && /^[.)]\s/.test(text.slice(end, end + 2)) && /^[\s>#*+(-]*$/.test(text.slice(text.lastIndexOf("\n", at - 1) + 1, at));
+    parts.push(text.slice(cursor, at), opens ? word : result);
+    cursor = end;
+  });
+  parts.push(text.slice(cursor));
+  return parts.join("");
 }
 
 export function capitalizeWords(text: string, language?: string): string {
-  return text.replace(WORD, (word) => upperFirst(lower(word, language), language));
+  const own = languageOf(text, language);
+  const parts: string[] = [];
+  let cursor = 0;
+  for (const { word, at } of wordsOf(text)) {
+    parts.push(text.slice(cursor, at), isSpelledSo(word) ? word : upperFirst(lower(word, own), own));
+    cursor = at + word.length;
+  }
+  parts.push(text.slice(cursor));
+  return parts.join("");
 }
 
 /** Break an identifier or phrase into its words: "parseHTTPResponse_v2" → parse, HTTP, Response, v2. */
@@ -161,34 +264,42 @@ function perLine(text: string, join: (words: string[]) => string): string {
 
 const capitalWord = (w: string) => upperFirst(w.toLowerCase());
 
-export function toAlternatingCase(text: string): string {
+/** One letter turned around. ß has a capital of its own, and letters that would become two stay as they are. */
+function flip(letter: string, big: boolean, language?: string): string {
+  if (letter === "ß" || letter === "ẞ") return big ? "ẞ" : "ß";
+  const turned = big ? capital(letter, language) : lower(letter, language);
+  return turned.length === letter.length ? turned : letter;
+}
+/** A sigma at the end of a Greek word has a shape of its own. */
+const withSigmas = (text: string): string => text.replace(/(?<=[\p{L}\p{M}])σ(?![\p{L}\p{M}])/gu, "ς");
+
+export function toAlternatingCase(text: string, language?: string): string {
+  const own = languageOf(text, language);
   let i = 0;
   let out = "";
   for (const ch of text) {
     if (LETTER.test(ch)) {
-      out += i % 2 === 0 ? ch.toLowerCase() : ch.toUpperCase();
+      out += flip(ch, i % 2 === 1, own);
       i += 1;
     } else out += ch;
   }
-  return out;
+  return withSigmas(out);
 }
 
-export function toInverseCase(text: string): string {
+export function toInverseCase(text: string, language?: string): string {
+  const own = languageOf(text, language);
   let out = "";
-  for (const ch of text) {
-    const upper = ch.toUpperCase();
-    out += ch === upper ? ch.toLowerCase() : upper;
-  }
-  return out;
+  for (const ch of text) out += LETTER.test(ch) ? flip(ch, ch === lower(ch, own), own) : ch;
+  return withSigmas(out);
 }
 
 /** Names for programs (camelCase and the like) never depend on the language. */
 export function convertCase(text: string, id: CaseId, language?: string): string {
   switch (id) {
     case "upper":
-      return upper(text, language);
+      return upper(text, languageOf(text, language));
     case "lower":
-      return lower(text, language);
+      return lower(text, languageOf(text, language));
     case "title":
       return toTitleCase(text, language);
     case "sentence":
@@ -208,8 +319,8 @@ export function convertCase(text: string, id: CaseId, language?: string): string
     case "dot":
       return perLine(text, (w) => w.map((x) => x.toLowerCase()).join("."));
     case "alternating":
-      return toAlternatingCase(text);
+      return toAlternatingCase(text, language);
     case "inverse":
-      return toInverseCase(text);
+      return toInverseCase(text, language);
   }
 }

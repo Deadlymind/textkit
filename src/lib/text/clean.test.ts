@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleansNothing, cleanText, decodeEntities, defaultCleanOptions, findDoubledWords, findPunctuationSpaces, normalizeDashes, normalizeQuotes, removeAccents, removeInvisible, stripEmoji, stripHtml, unwrapLines, type CleanOptions } from "./clean";
+import { cleansNothing, cleanText, decodeEntities, defaultCleanOptions, findDoubledWords, findPunctuationSpaces, findTags, normalizeDashes, normalizeQuotes, removeAccents, removeInvisible, stripEmoji, stripHtml, unwrapLines, type CleanOptions } from "./clean";
 
 const off: CleanOptions = {
   stripHtml: false,
@@ -13,6 +13,7 @@ const off: CleanOptions = {
   punctuationSpaces: false,
   collapseSpaces: false,
   trimLines: false,
+  trimIndents: false,
   collapseBlankLines: false,
 };
 const run = (text: string, options: Partial<CleanOptions>) => cleanText(text, { ...off, ...options }).output;
@@ -42,6 +43,38 @@ describe("stripHtml", () => {
 
   it("leaves addresses in angle brackets alone", () => {
     expect(stripHtml("Jane <jane@pie.example> <https://pie.example>").text).toBe("Jane <jane@pie.example> <https://pie.example>");
+  });
+
+  it.each(["Dear <name>, your <title> is ready", "List<String> a = new List<>()", "if a<b and c>d then", "Use <b> for bold and <i> for italics", "x <y> z", "Promise<void>"])("takes %s for what it is: a text", (text) => {
+    expect(findTags(text)).toEqual([]);
+    expect(stripHtml(text)).toEqual({ text, tags: 0 });
+  });
+
+  it.each([
+    ["<b>bold</b>", "bold"],
+    ['<img src="a.png">text', "text"],
+    ["<input disabled>text", "text"],
+    ["<note><to>Tove</to></note>", "Tove"],
+    ["one<br>two<hr/>three", "one\ntwo\nthree"],
+    ['<o:p x="1">a</o:p>', "a"],
+  ])("takes the tags out of %s", (html, text) => {
+    expect(stripHtml(html).text).toBe(text);
+  });
+
+  it("drops the indentation of the source and keeps that of the text", () => {
+    expect(stripHtml("<ul>\n  <li>One</li>\n  <li>Two</li>\n</ul>").text.trim().split(/\n+/)).toEqual(["One", "Two"]);
+    expect(stripHtml("<pre>\n  a\n    b\n</pre>").text).toBe("\n  a\n    b\n\n");
+    expect(stripHtml("- list\n  - in a list<br>\n    code").text).toBe("- list\n  - in a list\n\n    code");
+  });
+
+  it("keeps the cells of a table apart, also when each has a line of its own", () => {
+    expect(stripHtml("<table><tr>\n  <td>Pie</td>\n  <td>3</td>\n</tr></table>").text.trim()).toBe("Pie\t3");
+  });
+
+  it("leaves code alone", () => {
+    const text = "Write `<b>bold</b>` or\n```\n<p>One</p>\n```\nand not that.";
+    expect(findTags(text)).toEqual([]);
+    expect(stripHtml(`${text} <b>Yes</b>`)).toEqual({ text: `${text} Yes`, tags: 2 });
   });
 
   it("reads the numbers old pages use for quotes and dashes", () => {
@@ -96,7 +129,8 @@ describe("removeAccents", () => {
   });
 
   it("leaves other scripts intact", () => {
-    for (const text of ["日本語", "한국어", "हिन्दी", "Привет"]) expect(removeAccents(text)).toBe(text);
+    // क़ is one letter, and Ω here is the sign for ohm: neither has an accent.
+    for (const text of ["日本語", "한국어", "हिन्दी", "Привет", "\u0958", "5 \u2126", "й ё ї ή"]) expect(removeAccents(text)).toBe(text);
   });
 });
 
@@ -128,6 +162,23 @@ describe("unwrapLines", () => {
 
   it("closes the gap in a word split by a hyphen", () => {
     expect(unwrapLines("a well-\nknown fact").text).toBe("a well-known fact");
+    expect(unwrapLines("Vor-\nund Nachteile hat das").text).toBe("Vor- und Nachteile hat das");
+    expect(unwrapLines("an up-\nto-date list").text).toBe("an up-to-date list");
+  });
+
+  it("puts a word together that was split at the end of a line", () => {
+    // The whole word stands elsewhere in the text.
+    expect(unwrapLines("The paragraph is long, and this para-\ngraph is short.").text).toBe("The paragraph is long, and this paragraph is short.");
+    // In German only a split leaves a small letter behind the hyphen.
+    expect(unwrapLines("Das ist ein sehr schöner Kuchen und die Obst-\ntorte ist es auch.").text).toBe("Das ist ein sehr schöner Kuchen und die Obsttorte ist es auch.");
+    expect(unwrapLines("Donau\u00ad\ndampf").text).toBe("Donaudampf");
+  });
+
+  it("does not join what was never wrapped", () => {
+    const letter = "Thank you for the pie, which we have eaten with great\npleasure and without a fork.\n\nKind regards\nMira Stone\n12 Oven Street\nPietown";
+    expect(unwrapLines(letter).text).toBe(letter.replace("great\npleasure", "great pleasure"));
+    const poem = "Two roads there were, and one was mine,\nThe other one was yours,\nWe ate a pie\nAnd wondered why\nThe rain came through the doors.";
+    expect(unwrapLines(poem).text.split("\n").length).toBeGreaterThan(2);
   });
 });
 
@@ -137,13 +188,30 @@ describe("cleanText", () => {
   });
 
   it("collapses spaces, trims lines and reduces blank lines", () => {
-    expect(run("a   b\t\tc", { collapseSpaces: true })).toBe("a b c");
-    expect(run("  a  \n  b  ", { trimLines: true })).toBe("a\nb");
+    expect(run("a   b  c", { collapseSpaces: true })).toBe("a b c");
+    expect(run("  a  \n  b  ", { trimLines: true })).toBe("  a\n  b");
+    expect(run("  a  \n  b  ", { trimIndents: true })).toBe("a  \nb  ");
     expect(run("a\n\n\n\nb\n\nc", { collapseBlankLines: true })).toBe("a\n\nb\n\nc");
   });
 
   it("leaves the indentation alone when only repeated spaces go", () => {
     expect(run("if x:\n    print(  1 )", { collapseSpaces: true })).toBe("if x:\n    print( 1 )");
+  });
+
+  it("keeps the columns of a table, made with tabs or with spaces", () => {
+    expect(run("Pie\t\t3\nTea\t2\t1", { collapseSpaces: true, trimLines: true })).toBe("Pie\t\t3\nTea\t2\t1");
+    const table = "Item        Price\n-----------------\nRent          800\nFood           95\nSome text  here";
+    expect(run(table, { collapseSpaces: true })).toBe(table.replace("text  here", "text here"));
+  });
+
+  it("keeps lists in lists and code, with the usual options", () => {
+    const text = "- one\n  - two\n\n```\nif x:\n    print( 1  )  \n```\n\nRun `a  b` twice.";
+    expect(cleanText(text, { ...defaultCleanOptions, quotes: "curly", collapseBlankLines: true }).output).toBe(text);
+  });
+
+  it("keeps the gaps that belong into the text, with the usual options", () => {
+    const text = "10\u202f000\u00a0€, «\u00a0très bien\u00a0» et 5\u00a0kg";
+    expect(cleanText(text, defaultCleanOptions).output).toBe(text);
   });
 
   it("counts lines that hold only spaces as blank", () => {
@@ -154,12 +222,15 @@ describe("cleanText", () => {
     expect(run("Put the the pie in in the oven.", { doubledWords: true })).toBe("Put the pie in in the oven.");
     expect(run("I know that that pie had had the the best crust.", { doubledWords: true })).toBe("I know that that pie had had the best crust.");
     expect(findDoubledWords("yavaş yavaş gel", "tr")).toEqual([]);
+    expect(run("We flew to Bora Bora. The The is a band.", { doubledWords: true })).toBe("We flew to Bora Bora. The is a band.");
     expect(run("one the the the end of it", { doubledWords: true })).toBe("one the end of it");
   });
 
   it("closes gaps before punctuation, the French ones only before commas and full stops", () => {
     expect(run("Pie , tea . Really ? The odds are 5 : 3 .", { punctuationSpaces: true })).toBe("Pie, tea. Really? The odds are 5 : 3.");
     expect(findPunctuationSpaces("Vraiment ? Oui , bien sûr !", "fr")).toHaveLength(1);
+    // Too short to tell the language: in French these gaps are right.
+    expect(run("Bonjour !", { punctuationSpaces: true })).toBe("Bonjour !");
   });
 
   it("curls quotes in the style of the text's own language", () => {
@@ -174,10 +245,12 @@ describe("cleanText", () => {
 
   it("removes line breaks", () => {
     expect(run("a\nb\n\n  c  \n", { lineBreaks: "remove" })).toBe("a b c");
+    expect(run("  a\n \n\n b", { lineBreaks: "remove" })).toBe("  a b");
+    expect(run("今日は\n良い天気", { lineBreaks: "remove" })).toBe("今日は良い天気");
   });
 
   it("applies the default set", () => {
-    expect(cleanText(" Hello\u200b   world \r\n\tnext\u00a0line ", defaultCleanOptions).output).toBe("Hello world\nnext line");
+    expect(cleanText(" Hello\u200b   world \n\tnext\u00a0line ", defaultCleanOptions).output).toBe(" Hello world\n\tnext line");
   });
 
   it("combines steps and reports counts", () => {

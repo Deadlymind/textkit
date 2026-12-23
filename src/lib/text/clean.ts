@@ -1,11 +1,20 @@
+import { maskCode } from "./code";
 import { removeInvisible } from "./hidden";
+import { decodeEntities, findMarkup, findTags, stripHtml } from "./html";
 import { guessLanguage } from "./language";
+import { linesOf } from "./lines";
 import { locate } from "./marks";
 import { curlQuotes, normalizeQuotes } from "./quotes";
 import type { Span } from "./sentences";
+import { isStopWord } from "./stopwords";
+import { joinedLines, meetsWithoutGap } from "./wraps";
 
-export { normalizeQuotes, removeInvisible };
+export { decodeEntities, findMarkup, findTags, normalizeQuotes, removeInvisible, stripHtml };
 
+/**
+ * What the cleaner can do. The code in a text (```blocks``` and `pieces`) keeps its gaps, quotes,
+ * tags and line breaks: they mean something there.
+ */
 export interface CleanOptions {
   stripHtml: boolean;
   removeInvisible: boolean;
@@ -20,8 +29,12 @@ export interface CleanOptions {
   doubledWords: boolean;
   /** Gaps before a comma or a full stop. */
   punctuationSpaces: boolean;
+  /** Two and more spaces between words. Tabs, indentation and columns stay. */
   collapseSpaces: boolean;
+  /** Spaces and tabs at the end of a line. */
   trimLines: boolean;
+  /** Spaces and tabs at the start of a line. They can mean something: a list in a list, code, a poem. */
+  trimIndents: boolean;
   collapseBlankLines: boolean;
 }
 
@@ -37,6 +50,7 @@ export const defaultCleanOptions: CleanOptions = {
   punctuationSpaces: false,
   collapseSpaces: true,
   trimLines: true,
+  trimIndents: false,
   collapseBlankLines: false,
 };
 
@@ -44,92 +58,6 @@ export interface CleanResult {
   output: string;
   /** What each step changed, in the order the steps ran. */
   steps: { id: keyof CleanOptions; count: number }[];
-}
-
-const ENTITIES: Record<string, string> = {
-  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", copy: "©", reg: "®", trade: "™", hellip: "…",
-  mdash: "—", ndash: "–", lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”", sbquo: "‚", bdquo: "„", bull: "•",
-  middot: "·", euro: "€", pound: "£", yen: "¥", cent: "¢", deg: "°", times: "×", divide: "÷", laquo: "«",
-  raquo: "»", sect: "§", para: "¶", plusmn: "±", frac12: "½", frac14: "¼", frac34: "¾", iexcl: "¡", iquest: "¿",
-  larr: "←", rarr: "→", uarr: "↑", darr: "↓", ensp: " ", emsp: " ", thinsp: " ", shy: "", zwnj: "", zwj: "",
-  aacute: "á", eacute: "é", iacute: "í", oacute: "ó", uacute: "ú", agrave: "à", egrave: "è", igrave: "ì", ograve: "ò",
-  ugrave: "ù", acirc: "â", ecirc: "ê", icirc: "î", ocirc: "ô", ucirc: "û", auml: "ä", euml: "ë", iuml: "ï", ouml: "ö",
-  uuml: "ü", atilde: "ã", otilde: "õ", ntilde: "ñ", ccedil: "ç", aring: "å", oslash: "ø", aelig: "æ", szlig: "ß",
-  Aacute: "Á", Eacute: "É", Iacute: "Í", Oacute: "Ó", Uacute: "Ú", Agrave: "À", Egrave: "È", Igrave: "Ì", Ograve: "Ò",
-  Ugrave: "Ù", Acirc: "Â", Ecirc: "Ê", Icirc: "Î", Ocirc: "Ô", Ucirc: "Û", Auml: "Ä", Euml: "Ë", Iuml: "Ï", Ouml: "Ö",
-  Uuml: "Ü", Atilde: "Ã", Otilde: "Õ", Ntilde: "Ñ", Ccedil: "Ç", Aring: "Å", Oslash: "Ø", AElig: "Æ",
-};
-
-/** Old pages number the marks of Windows-1252, and browsers read them that way: &#146; is an apostrophe. */
-const WINDOWS_1252 = "€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ";
-
-const ENTITY = /&(#x[0-9a-f]+|#\d+|[a-z][a-z0-9]*);/gi;
-
-/** Turn &amp;, &#8217; and &#x2019; style entities into the characters they stand for. */
-export function decodeEntities(text: string): string {
-  return text.replace(ENTITY, (whole, code: string) => {
-    if (code[0] === "#") {
-      const point = code[1] === "x" || code[1] === "X" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
-      if (!Number.isFinite(point) || point <= 0 || point > 0x10ffff || (point >= 0xd800 && point <= 0xdfff)) return whole;
-      return point >= 0x80 && point <= 0x9f ? WINDOWS_1252[point - 0x80] : String.fromCodePoint(point);
-    }
-    // Own entries only: &constructor; used to print the source of a built-in function.
-    const named = (key: string) => (Object.prototype.hasOwnProperty.call(ENTITIES, key) ? ENTITIES[key] : undefined);
-    return named(code) ?? named(code.toLowerCase()) ?? whole;
-  });
-}
-
-const BLOCK = "p|div|h[1-6]|li|tr|blockquote|section|article|header|footer|ul|ol|table|pre|dd|dt|figure|figcaption|title|option";
-const BLOCK_END = new RegExp(`</(?:${BLOCK})\\s*>`, "gi");
-// Text right before an opening block tag ends its own line: "Intro<p>para</p>", "<li>Parent<ul>…".
-const BLOCK_START = new RegExp(`(?<=[^\\s>])(?:</?(?:span|a|b|i|em|strong|u|small|code|label)\\b[^<>]*>)*(?=<(?:${BLOCK})\\b[^<>]*>)`, "gi");
-
-// A tag is a name, then nothing or a space and attributes: "Jane <jane@example.com>" and <https://x.com> are text.
-// Attributes may hold a > of their own inside quotes; the second form is for tags whose quotes are never closed.
-const TAG =
-  /<\/?[a-z][a-z0-9:-]*(?:\s(?:[^<>"']|"[^"]{0,4000}"|'[^']{0,4000}')*)?\/?>|<\/?[a-z][a-z0-9:-]*(?:\s[^<>]*)?\/?>|<!doctype[^>]*>/gi;
-
-const COMMENT = /<!--[\s\S]*?-->/g;
-/** What stands inside these is not for readers either. */
-const UNREAD = /<(script|style|noscript|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
-
-/** Where the HTML tags are. */
-export const findTags = (text: string, limit = Infinity): Span[] => locate(text, TAG, limit);
-
-/** Everything that `stripHtml` takes out or decodes: tags, comments, scripts and entities. */
-export function findMarkup(text: string, limit = Infinity): Span[] {
-  const entities = locate(text, ENTITY, limit).filter(({ from, to }) => decodeEntities(text.slice(from, to)) !== text.slice(from, to));
-  return [...locate(text, COMMENT, limit), ...locate(text, UNREAD, limit), ...findTags(text, limit), ...entities].sort((a, b) => a.from - b.from).slice(0, limit);
-}
-
-/** Remove markup and keep the readable text. Paragraphs, list items and <br> become line breaks. */
-export function stripHtml(html: string): { text: string; tags: number } {
-  let tags = 0;
-  const text = html
-    .replace(COMMENT, "")
-    .replace(UNREAD, () => {
-      tags += 1;
-      return "";
-    })
-    .replace(/<(?:br|hr)\b[^<>]*>/gi, () => {
-      tags += 1;
-      return "\n";
-    })
-    // Cells of a table row are kept apart.
-    .replace(/<\/t[dh]\s*>(?=\s*<t[dh][\s>])/gi, () => {
-      tags += 1;
-      return "\t";
-    })
-    .replace(BLOCK_START, (inline) => `\n${inline}`)
-    .replace(BLOCK_END, () => {
-      tags += 1;
-      return "\n";
-    })
-    .replace(TAG, () => {
-      tags += 1;
-      return "";
-    });
-  return { text: decodeEntities(text), tags };
 }
 
 export const DASHES = /[‐‑‒–—―−]|…/g;
@@ -148,15 +76,23 @@ const SPECIAL_LETTERS: Record<string, string> = {
   þ: "th", Þ: "Th", ð: "d", Ð: "D", ı: "i", ħ: "h", Ħ: "H",
 };
 
+/** A Latin letter with everything that hangs on it. In Cyrillic and Greek the mark makes another letter (й, ё, ї, ή). */
+const ACCENTED = /[A-Za-z]\p{M}+|(?![\x00-\x7f])\p{Script=Latin}\p{M}*/gu;
+const plainLetter = (letter: string): string => {
+  const split = letter.normalize("NFD");
+  const bare = split.length > 1 ? split.replace(/(?<=\p{Script=Latin})[\u0300-\u036f]+/u, "").normalize("NFC") : letter;
+  return SPECIAL_LETTERS[bare] ?? bare;
+};
+
+/** Where the letters are that `removeAccents` changes. */
+export const findAccents = (text: string): Span[] =>
+  locate(text, ACCENTED).filter(({ from, to }) => {
+    const letter = text.slice(from, to);
+    return plainLetter(letter) !== letter;
+  });
+
 /** résumé → resume. Only Latin-style accents are removed, so other scripts are left intact. */
-export function removeAccents(text: string): string {
-  return text
-    .normalize("NFD")
-    // After a Latin letter only: in Cyrillic and Greek the mark makes another letter (й, ё, ї, ή).
-    .replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, "$1")
-    .normalize("NFC")
-    .replace(/[ßẞæÆœŒøØđĐłŁþÞðÐıħĦ]/g, (ch) => SPECIAL_LETTERS[ch] ?? ch);
-}
+export const removeAccents = (text: string): string => text.replace(ACCENTED, plainLetter);
 
 export const EMOJI = new RegExp(
   [
@@ -201,12 +137,16 @@ const DOUBLED = /(?<![\p{L}\p{N}\p{M}'’_-])(\p{L}[\p{L}\p{M}'’]*)([ \t]+)\1(
 /** Words typed twice in a row. The place covers the gap and the second word: what goes. */
 export function findDoubledWords(text: string, language: string | null = guessLanguage(text), limit = Infinity): Span[] {
   if (language && DOUBLING.has(language)) return [];
-  const fine = new Set((DOUBLED_ON_PURPOSE[language ?? "en"] ?? "").split(" "));
+  const own = language ?? "en";
+  const fine = new Set((DOUBLED_ON_PURPOSE[own] ?? "").split(" "));
+  const seen = maskCode(text);
   const places: Span[] = [];
   DOUBLED.lastIndex = 0;
-  for (let match = DOUBLED.exec(text); match && places.length < limit; match = DOUBLED.exec(text)) {
+  for (let match = DOUBLED.exec(seen); match && places.length < limit; match = DOUBLED.exec(seen)) {
     const [whole, word] = match;
     if (fine.has(word.toLowerCase())) continue;
+    // Bora Bora, Baden Baden: a name may hold a word twice. "The The" is still a slip.
+    if (/^\p{Lu}/u.test(word) && /^\p{Lu}/u.test(whole.slice(-word.length)) && !isStopWord(word, own)) continue;
     places.push({ from: match.index + word.length, to: match.index + whole.length });
     // "the the the": look again from the second word.
     DOUBLED.lastIndex = match.index + whole.length - word.length;
@@ -214,15 +154,62 @@ export function findDoubledWords(text: string, language: string | null = guessLa
   return places;
 }
 
-/** Gaps before a comma or a full stop, and outside French also before ; : ! and ?. */
+/**
+ * Gaps before a comma or a full stop, and before ; : ! and ? where that is a mistake. In French
+ * it is not, so they stay in a text whose language nobody can tell.
+ */
 export function findPunctuationSpaces(text: string, language: string | null = guessLanguage(text), limit = Infinity): Span[] {
   // Not before a colon after a number: 5 : 3 is a ratio.
-  const pattern = language === "fr" ? /(?<=[^\s])[ \t]+(?=[,.](?:\s|$))/gm : /(?<=[^\s])[ \t]+(?=[,.;!?](?:\s|$))|(?<=[^\s\d])[ \t]+(?=:(?:\s|$))/gm;
-  return locate(text, pattern, limit);
+  const pattern =
+    language === null || language === "fr"
+      ? /(?<=[^\s])[ \t]+(?=[,.](?:\s|$))/gm
+      : /(?<=[^\s])[ \t]+(?=[,.;!?](?:\s|$))|(?<=[^\s\d])[ \t]+(?=:(?:\s|$))/gm;
+  return locate(maskCode(text), pattern, limit);
 }
 
+/**
+ * Two and more spaces between words. Where they line up with those of a neighbouring line they
+ * make a column, and stay.
+ */
+export function findDoubleSpaces(text: string, limit = Infinity): Span[] {
+  if (!text.includes("  ")) return [];
+  type Gap = Span & { end: number; wordEnd: number };
+  const lines = linesOf(maskCode(text)).map((line) => {
+    const gaps: Gap[] = [];
+    if (line.text.includes("  "))
+      for (const { index, 0: gap } of line.text.matchAll(/(?<=[^ \t]) {2,}(?=[^ \t])/g)) {
+        const end = index + gap.length;
+        const word = /\s/.exec(line.text.slice(end, end + 400))?.index;
+        gaps.push({ from: line.from + index, to: line.from + end, end, wordEnd: word === undefined ? line.text.length : end + word });
+      }
+    return { gaps, blank: !line.text.trim() };
+  });
+  const aligned = (gap: Gap, index: number): boolean => {
+    // Two lines up and two down: there may be a ruler under the head of a table.
+    for (const step of [-1, 1])
+      for (let near = index + step, looked = 0; looked < 2 && lines[near] && !lines[near].blank; near += step, looked += 1)
+        if (lines[near].gaps.some((other) => (other.end === gap.end || other.wordEnd === gap.wordEnd) && Math.max(other.to - other.from, gap.to - gap.from) > 2)) return true;
+    return false;
+  };
+  const places: Span[] = [];
+  for (const [index, { gaps }] of lines.entries())
+    for (const gap of gaps) {
+      if (places.length >= limit) return places;
+      if (!aligned(gap, index)) places.push({ from: gap.from, to: gap.to });
+    }
+  return places;
+}
+
+/** Spaces and tabs behind the last word of a line, and on lines that hold nothing else. */
+export const findLineEnds = (text: string, limit = Infinity): Span[] => locate(maskCode(text), /(?<![ \t])[ \t]+$/gm, limit);
+/** Spaces and tabs in front of the first word of a line. */
+export const findIndents = (text: string, limit = Infinity): Span[] => locate(maskCode(text), /^[ \t]+(?=[^ \t\n])/gm, limit);
+/** Two and more blank lines in a row: all that goes when one of them stays. Lines that hold nothing but spaces are blank too. */
+export const findBlankGaps = (text: string, limit = Infinity): Span[] =>
+  locate(maskCode(text), /(?<=\n)[ \t]*\n(?:[ \t]*\n)+/g, limit).map(({ from, to }) => ({ from, to: to - 1 }));
+
 /** Take the given stretches out of a text. */
-function cutOut(text: string, places: readonly Span[]): string {
+export function cutOut(text: string, places: readonly Span[]): string {
   const parts: string[] = [];
   let at = 0;
   for (const { from, to } of places) {
@@ -233,48 +220,73 @@ function cutOut(text: string, places: readonly Span[]): string {
   return parts.join("");
 }
 
-const LIST_ITEM = /^\s*(?:[-*•‣◦▪]|\d{1,3}[.)]|[a-zA-Z][.)])\s/;
+/** "Vor- und Nachteile", "pre- and post-war": here the hyphen stands for a word that is left out. */
+const LEFT_OUT = /^(?:und|oder|bzw|sowie|bis|en|of|och|og|eller|and|or|to)(?![\p{L}-])/u;
+/** First halves that keep their hyphen: well-known, self-made, half-hour. */
+const HALVES = /(?:^|[^\p{L}])(?:well|self|half|all|ex|high|low|long|short|full|part|cross|so|non|one|two|three|four|five|six|ten)-$/iu;
 
-/** Chinese and Japanese are written without gaps, so their lines are joined without one. */
-const NO_GAPS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3000-\u303f\uff00-\uffef]/u;
+export interface Joint extends Span {
+  /** What takes the place of the line break. */
+  gap: "" | " ";
+}
 
-/** Whether a line is an item of a list or indented on purpose, so that it always starts on its own. */
-export const startsAnew = (line: string): boolean => LIST_ITEM.test(line) || /^(?:\t| {4,})/.test(line);
-
-/** Whether a line belongs to the same paragraph as the one before it. */
-export const goesOn = (line: string, before: string): boolean => before.trim() !== "" && line.trim() !== "" && !startsAnew(line);
+/** The line breaks inside paragraphs that were cut at a fixed width, and what goes in their place. */
+export function findJoints(text: string): Joint[] {
+  if (!text.includes("\n")) return [];
+  const lines = linesOf(maskCode(text));
+  const joined = joinedLines(lines.map((line) => line.text));
+  const pairs = lines.flatMap((line, index) => (joined[index] ? [{ head: lines[index - 1], tail: line }] : []));
+  const cut = pairs.filter(({ head, tail }) => /\p{L}-[ \t]*$/u.test(head.text) && /^[ \t]*\p{Ll}/u.test(tail.text)).length;
+  // One hyphen at the end of a line belongs to its word. Many of them come from a program that splits words.
+  const splitting = cut > 2 && cut >= pairs.length * 0.08;
+  let words: Set<string> | undefined;
+  let german: boolean | undefined;
+  return pairs.map(({ head, tail }): Joint => {
+    const before = head.text.trimEnd();
+    const after = tail.text.trimStart();
+    const from = head.from + before.length;
+    const to = tail.to - after.length;
+    if (meetsWithoutGap(before, after)) return { from, to, gap: "" };
+    if (before.endsWith("\u00ad")) return { from: from - 1, to, gap: "" };
+    if (!/\p{L}-$/u.test(before) || !/^\p{L}/u.test(after)) return { from, to, gap: " " };
+    if (LEFT_OUT.test(after)) return { from, to, gap: " " };
+    if (!/^\p{Ll}/u.test(after)) return { from, to, gap: "" };
+    // A word that was split loses its hyphen again. It is one when the text has the whole word elsewhere.
+    const first = /[\p{L}\p{M}'’-]+(?=-$)/u.exec(before)?.[0].toLowerCase() ?? "";
+    const last = /^[\p{L}\p{M}'’-]+/u.exec(after)?.[0].toLowerCase() ?? "";
+    words ??= new Set(text.toLowerCase().match(/[\p{L}\p{M}'’-]+/gu));
+    german ??= guessLanguage(text) === "de";
+    const split = words.has(first + last) || (!words.has(`${first}-${last}`) && (german || (splitting && !first.includes("-") && !HALVES.test(before))));
+    return { from: split ? from - 1 : from, to, gap: "" };
+  });
+}
 
 /**
  * Rejoin text that was wrapped at a fixed width (emails, PDFs, terminal output). Lines inside a
- * paragraph are joined with a space; blank lines, list items and indented lines still start a new line.
+ * paragraph are joined with a space. Blank lines, list items, indented lines and lines that had
+ * room for the next word (an address, a poem) still end where they did.
  */
 export function unwrapLines(text: string): { text: string; count: number } {
-  const lines = text.split("\n");
-  const out: string[] = [];
-  // The paragraph being built is kept in pieces and joined once, so a long paragraph stays linear.
-  let parts: string[] = [];
-  let count = 0;
-  const flush = () => {
-    if (parts.length) out.push(parts.join(""));
-    parts = [];
-  };
-  for (const [index, line] of lines.entries()) {
-    if (index === 0 || !goesOn(line, lines[index - 1])) {
-      flush();
-      if (line.trim() === "") out.push(line);
-      else parts.push(line);
-      continue;
-    }
-    count += 1;
-    const head = parts[parts.length - 1].trimEnd();
-    const tail = line.trimStart();
-    parts[parts.length - 1] = head;
-    // A word split across the wrap keeps its hyphen and loses the gap.
-    const together = (/[\p{L}]-$/u.test(head) && /^\p{Ll}/u.test(tail)) || (NO_GAPS.test(head.slice(-1)) && NO_GAPS.test(tail.slice(0, 1)));
-    parts.push(together ? tail : ` ${tail}`);
+  const joints = findJoints(text);
+  const parts: string[] = [];
+  let at = 0;
+  for (const { from, to, gap } of joints) {
+    parts.push(text.slice(at, from), gap);
+    at = to;
   }
-  flush();
-  return { text: out.join("\n"), count };
+  parts.push(text.slice(at));
+  return { text: parts.join(""), count: joints.length };
+}
+
+/** Everything on one line. */
+function joinLines(text: string): { text: string; count: number } {
+  let count = 0;
+  const joined = text.replace(/(?<![ \t\n])[ \t]*\n[ \t\n]*|^[ \t]*\n[ \t\n]*/g, (gap: string, at: number) => {
+    count += 1;
+    const end = at + gap.length;
+    return at === 0 || end === text.length || meetsWithoutGap(text.slice(at - 1, at), text.slice(end, end + 1)) ? "" : " ";
+  });
+  return { text: joined, count };
 }
 
 /** Whether these options would leave every text as it is. */
@@ -282,104 +294,43 @@ export function cleansNothing(options: CleanOptions): boolean {
   return Object.values(options).every((value) => value === false || value === "keep");
 }
 
+/** `text` has plain line breaks: see `steps.ts` for texts from Windows. */
 export function cleanText(text: string, options: CleanOptions, language?: string): CleanResult {
   const steps: CleanResult["steps"] = [];
   if (cleansNothing(options) || text.length === 0) return { output: text, steps };
-  let out = text.replace(/\r\n?/g, "\n");
+  let out = text;
   const record = (id: keyof CleanOptions, count: number) => steps.push({ id, count });
+  const take = (id: keyof CleanOptions, changed: { text: string; count: number }) => {
+    out = changed.text;
+    record(id, changed.count);
+  };
+  const cut = (id: keyof CleanOptions, places: readonly Span[]) => {
+    out = cutOut(out, places);
+    record(id, places.length);
+  };
 
   if (options.stripHtml) {
-    const r = stripHtml(out);
-    out = r.text;
-    record("stripHtml", r.tags);
+    const { text: bare, tags } = stripHtml(out);
+    take("stripHtml", { text: bare, count: tags });
   }
-  if (options.removeInvisible) {
-    const r = removeInvisible(out);
-    out = r.text;
-    record("removeInvisible", r.count);
-  }
-  // The language of the text itself decides about quotes and doubled words; the page's is only a fallback.
-  const own = options.quotes === "curly" || options.doubledWords || options.punctuationSpaces ? (guessLanguage(out) ?? language ?? "en") : "en";
-  if (options.quotes === "straight") {
-    const r = normalizeQuotes(out);
-    out = r.text;
-    record("quotes", r.count);
-  } else if (options.quotes === "curly") {
-    const r = curlQuotes(out, own);
-    out = r.text;
-    record("quotes", r.count);
-  }
-  if (options.normalizeDashes) {
-    const r = normalizeDashes(out);
-    out = r.text;
-    record("normalizeDashes", r.count);
-  }
-  if (options.removeAccents) {
-    const before = out;
-    out = removeAccents(out);
-    let changed = 0;
-    if (before !== out) {
-      const split = before.normalize("NFD");
-      const marks = split.length - split.replace(/(\p{Script=Latin})[\u0300-\u036f]+/gu, "$1").length;
-      const letters = before.match(/[ßẞæÆœŒøØđĐłŁþÞðÐıħĦ]/g)?.length ?? 0;
-      changed = marks + letters;
-    }
-    record("removeAccents", changed);
-  }
-  if (options.stripEmoji) {
-    const r = stripEmoji(out);
-    out = r.text;
-    record("stripEmoji", r.count);
-  }
-  if (options.lineBreaks === "unwrap") {
-    const r = unwrapLines(out);
-    out = r.text;
-    record("lineBreaks", r.count);
-  } else if (options.lineBreaks === "remove") {
-    let count = 0;
-    out = out
-      .replace(/[ \t]*\n+[ \t]*/g, () => {
-        count += 1;
-        return " ";
-      })
-      .trim();
-    record("lineBreaks", count);
-  }
-  if (options.doubledWords) {
-    const places = findDoubledWords(out, own);
-    out = cutOut(out, places);
-    record("doubledWords", places.length);
-  }
-  if (options.punctuationSpaces) {
-    const places = findPunctuationSpaces(out, own);
-    out = cutOut(out, places);
-    record("punctuationSpaces", places.length);
-  }
+  if (options.removeInvisible) take("removeInvisible", removeInvisible(out));
+  // The language of the text itself decides about quotes, doubled words and gaps; the page's is only a fallback for quotes.
+  const own = options.quotes === "curly" || options.doubledWords || options.punctuationSpaces ? guessLanguage(out) : null;
+  if (options.quotes === "straight") take("quotes", normalizeQuotes(out));
+  else if (options.quotes === "curly") take("quotes", curlQuotes(out, own ?? language ?? "en"));
+  if (options.normalizeDashes) take("normalizeDashes", normalizeDashes(out));
+  if (options.removeAccents) take("removeAccents", { count: findAccents(out).length, text: removeAccents(out) });
+  if (options.stripEmoji) take("stripEmoji", stripEmoji(out));
+  if (options.lineBreaks === "unwrap") take("lineBreaks", unwrapLines(out));
+  else if (options.lineBreaks === "remove") take("lineBreaks", joinLines(out));
+  if (options.doubledWords) cut("doubledWords", findDoubledWords(out, own));
+  if (options.punctuationSpaces) cut("punctuationSpaces", findPunctuationSpaces(out, own));
   if (options.collapseSpaces) {
-    let count = 0;
-    // The indentation of a line is left alone here: trimming is a choice of its own.
-    out = out.replace(/(?<=[^ \t\n])(?:[ \t]{2,}|\t)/g, () => {
-      count += 1;
-      return " ";
-    });
-    record("collapseSpaces", count);
+    // One of the spaces stays.
+    cut("collapseSpaces", findDoubleSpaces(out).map(({ from, to }) => ({ from: from + 1, to })));
   }
-  if (options.trimLines) {
-    let count = 0;
-    out = out.replace(/^[ \t]+|[ \t]+$/gm, () => {
-      count += 1;
-      return "";
-    });
-    record("trimLines", count);
-  }
-  if (options.collapseBlankLines) {
-    let count = 0;
-    // Lines that hold nothing but spaces are blank too.
-    out = out.replace(/\n(?:[ \t]*\n){2,}/g, () => {
-      count += 1;
-      return "\n\n";
-    });
-    record("collapseBlankLines", count);
-  }
+  if (options.trimLines) cut("trimLines", findLineEnds(out));
+  if (options.trimIndents) cut("trimIndents", findIndents(out));
+  if (options.collapseBlankLines) cut("collapseBlankLines", findBlankGaps(out));
   return { output: out, steps };
 }

@@ -3,7 +3,7 @@
 import { Copy, Download, ListPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, type RefObject } from "react";
-import { copyText, textBlob } from "@/components/desk/files";
+import { copyText, textBlob, type FileForm } from "@/components/desk/files";
 import { Button } from "@/components/ui/button";
 import { Menu } from "@/components/ui/menu";
 import { t } from "@/i18n";
@@ -46,12 +46,13 @@ function useRoomForWords(language: string): RefObject<HTMLSpanElement | null> {
 }
 
 /** What can be done with a result: the same buttons in the same place for every tool. */
-export function Actions({ slug, output, file, crlf, about, onContinue }: {
+export function Actions({ slug, output, file, form, about, onContinue }: {
   slug: ToolSlug;
   output: string;
   /** The name of the download, with its ending. */
   file: string;
-  crlf?: boolean;
+  /** What the file of the visitor had besides its words, when the result is that file changed. */
+  form?: FileForm;
   /** What goes along to the next tool, when it is not simply the changed text. */
   about?: string;
   /** Take the result along before another tool opens. */
@@ -60,7 +61,7 @@ export function Actions({ slug, output, file, crlf, about, onContinue }: {
   const last = useRoomForWords(useLocale());
   const router = useRouter();
   const k = useKitText();
-  const blob = () => textBlob(output, crlf);
+  const blob = () => textBlob(output, form);
   const download = () => save(blob(), file);
   const empty = output === "";
   useCommands([

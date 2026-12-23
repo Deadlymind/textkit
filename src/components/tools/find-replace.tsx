@@ -67,6 +67,7 @@ export function FindReplace() {
       listName={t("Matches")}
       list={<Matches result={result} options={options} pending={pending} />}
       note={options.find && result && !result.error ? plural(result.count, "{count} match replaced", "{count} matches replaced") : ""}
+      answer={result?.error ? t("This pattern does not work") : undefined}
     />
   );
 }

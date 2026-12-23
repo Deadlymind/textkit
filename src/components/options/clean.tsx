@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { Check, Choice, Group } from "@/components/ui/fields";
 import { t } from "@/i18n";
-import type { CleanOptions } from "@/lib/text/clean";
+import { defaultCleanOptions, type CleanOptions } from "@/lib/text/clean";
 import s from "./options.module.css";
 import type { PanelProps } from "./types";
 
@@ -19,14 +19,14 @@ const off: CleanOptions = {
   punctuationSpaces: false,
   collapseSpaces: false,
   trimLines: false,
+  trimIndents: false,
   collapseBlankLines: false,
 };
-const everything: CleanOptions = {
+/** What is a mistake in nearly every text. Curly quotes, long dashes and accents are none. */
+const thorough: CleanOptions = {
   ...off,
   stripHtml: true,
   removeInvisible: true,
-  quotes: "straight",
-  normalizeDashes: true,
   lineBreaks: "unwrap",
   doubledWords: true,
   punctuationSpaces: true,
@@ -40,14 +40,16 @@ export function CleanPanel({ options, onChange, result }: PanelProps<"clean">) {
   return (
     <div className={s.panel}>
       <div className={s.row}>
-        <Button onClick={() => onChange(everything)}>{t("Fix everything")}</Button>
+        <Button onClick={() => onChange(defaultCleanOptions)}>{t("Careful")}</Button>
+        <Button onClick={() => onChange(thorough)}>{t("Thorough")}</Button>
         <Button kind="quiet" onClick={() => onChange(off)}>
           {t("All off")}
         </Button>
       </div>
       <Group title={t("Spaces")}>
-        <Check label={t("Collapse repeated spaces and tabs")} count={did("collapseSpaces")} checked={options.collapseSpaces} onChange={(collapseSpaces) => onChange({ collapseSpaces })} />
-        <Check label={t("Trim the start and end of each line")} count={did("trimLines")} checked={options.trimLines} onChange={(trimLines) => onChange({ trimLines })} />
+        <Check label={t("Make double spaces single")} hint={t("Tabs and columns stay.")} count={did("collapseSpaces")} checked={options.collapseSpaces} onChange={(collapseSpaces) => onChange({ collapseSpaces })} />
+        <Check label={t("Trim the ends of lines")} count={did("trimLines")} checked={options.trimLines} onChange={(trimLines) => onChange({ trimLines })} />
+        <Check label={t("Trim the starts of lines")} hint={t("Lists inside lists lose their indents.")} count={did("trimIndents")} checked={options.trimIndents} onChange={(trimIndents) => onChange({ trimIndents })} />
         <Check label={t("Close gaps before full stops and commas")} count={did("punctuationSpaces")} checked={options.punctuationSpaces} onChange={(punctuationSpaces) => onChange({ punctuationSpaces })} />
       </Group>
       <Group title={t("Line breaks")}>
@@ -59,7 +61,7 @@ export function CleanPanel({ options, onChange, result }: PanelProps<"clean">) {
           onChange={(lineBreaks) => onChange({ lineBreaks })}
           options={[
             { value: "keep", label: t("Keep"), hint: t("Line breaks are left where they are.") },
-            { value: "unwrap", label: t("Fix hard wraps"), hint: t("Lines inside a paragraph are joined; blank lines and list items still start a new line.") },
+            { value: "unwrap", label: t("Fix hard wraps"), hint: t("Lines that were cut at the page width are joined. Lists, addresses and poems keep theirs.") },
             { value: "remove", label: t("Remove all"), hint: t("Every line break becomes a single space.") },
           ]}
         />
@@ -83,7 +85,7 @@ export function CleanPanel({ options, onChange, result }: PanelProps<"clean">) {
       <Group title={t("Markup and hidden characters")}>
         <Check
           label={t("Remove zero-width and non-printing characters")}
-          hint={t("Also turns non-breaking spaces into normal ones.")}
+          hint={t("Non-breaking spaces become normal ones, except where they belong, as in 10 kg.")}
           count={did("removeInvisible")}
           checked={options.removeInvisible}
           onChange={(removeInvisible) => onChange({ removeInvisible })}
@@ -91,6 +93,7 @@ export function CleanPanel({ options, onChange, result }: PanelProps<"clean">) {
         <Check label={t("Strip HTML tags")} hint={t("Keeps the text and decodes &amp; style entities.")} count={did("stripHtml")} checked={options.stripHtml} onChange={(stripHtml) => onChange({ stripHtml })} />
         <Check label={t("Strip emoji")} count={did("stripEmoji")} checked={options.stripEmoji} onChange={(stripEmoji) => onChange({ stripEmoji })} />
       </Group>
+      <p className={s.about}>{t("Code between backticks keeps its spaces, quotes, tags and line breaks.")}</p>
     </div>
   );
 }

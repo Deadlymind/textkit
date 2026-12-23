@@ -1,4 +1,5 @@
 import { caseList } from "./case";
+import { decodeLink, encodeLink } from "./link";
 import { defaultStepOptions, stepTools, type Step, type StepTool } from "./steps";
 
 /** A chain of steps with a name, ready to run on any text. */
@@ -26,6 +27,7 @@ const CHOICES: Record<string, readonly unknown[]> = {
   "case.to": caseList.map((entry) => entry.id),
   "lines.trim": ["none", "both", "start", "end"],
   "lines.dedupeKeep": ["first", "last"],
+  "lines.dedupeWithin": ["text", "block", "next"],
   "lines.sortBy": ["none", "alpha", "natural", "length", "numeric", "shuffle"],
   "extract.kind": ["emails", "urls", "numbers", "hashtags", "mentions"],
   "slug.separator": ["-", "_"],
@@ -41,6 +43,12 @@ const RANGES: Record<string, readonly [number, number]> = {
   "wrap.width": [1, 10_000],
 };
 
+/** Options that came later. A step from before has none of them and goes on doing what it did. */
+const LATER: Record<string, (source: Record<string, unknown>) => unknown> = {
+  // One switch once trimmed both ends of a line.
+  "clean.trimIndents": (source) => source.trimLines === true,
+};
+
 /**
  * Options from outside, checked one by one against the defaults of the tool: a missing or
  * impossible value becomes the default, and anything unknown is left behind.
@@ -50,7 +58,7 @@ export function checkOptions<T extends StepTool>(tool: T, given: unknown): (type
   const checked: Record<string, unknown> = {};
   for (const [key, fallback] of Object.entries(defaultStepOptions[tool])) {
     const name = `${tool}.${key}`;
-    const value = Object.hasOwn(source, key) ? source[key] : undefined;
+    const value = Object.hasOwn(source, key) ? source[key] : LATER[name]?.(source);
     const choices = CHOICES[name];
     if (choices) checked[key] = choices.includes(value) ? value : fallback;
     else if (typeof fallback === "number") {
@@ -90,4 +98,41 @@ export function readRecipe(text: string, newId: () => string): { recipe: Recipe 
   if (!steps) return { problem: "unknown-step" };
   if (!steps.length) return { problem: "empty" };
   return { recipe: { id: newId(), name: typeof name === "string" ? name.trim().slice(0, 80) : "", steps } };
+}
+
+/** Longer addresses are cut by some mail programs and chats. */
+const LONGEST_LINK = 6000;
+/** Goes up when a usual option changes, because a link leaves those out. A test keeps watch over them. */
+const LINK = 1;
+
+/**
+ * A recipe as the part of an address behind the #, which browsers never send to a server. Only what
+ * differs from the usual options is written down. Null when it is too long for a link.
+ */
+export function writeRecipeLink(recipe: Pick<Recipe, "name" | "steps">): string | null {
+  const steps = recipe.steps.map(({ tool, options, off }) => {
+    const usual = defaultStepOptions[tool] as unknown as Record<string, unknown>;
+    const own = Object.fromEntries(Object.entries(options).filter(([key, value]) => value !== usual[key]));
+    return off ? [tool, own, 1] : [tool, own];
+  });
+  const link = encodeLink(JSON.stringify([LINK, recipe.name, steps]));
+  return link.length > LONGEST_LINK ? null : link;
+}
+
+export function readRecipeLink(link: string, newId: () => string): Recipe | null {
+  try {
+    const [version, name, given] = JSON.parse(decodeLink(link)) as [unknown, unknown, unknown];
+    if (version !== LINK || !Array.isArray(given)) return null;
+    const steps = checkSteps(
+      given.map((entry: unknown) => {
+        const [tool, own, off] = entry as [StepTool, Record<string, unknown>, unknown];
+        return { tool, options: { ...defaultStepOptions[tool], ...own }, off: off === 1 };
+      }),
+      newId,
+    );
+    return steps?.length ? { id: newId(), name: typeof name === "string" ? name.trim().slice(0, 80) : "", steps } : null;
+  } catch {
+    // Cut short on its way, or not from here.
+    return null;
+  }
 }

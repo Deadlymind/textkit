@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 import { useDesk } from "@/components/desk/desk";
 import { caseList, type CaseId } from "@/lib/text/case";
-import { StepBench, useStepBench } from "./step-bench";
+import { Glimpse, StepBench, useStepBench } from "./step-bench";
 import { useAddress } from "./use-address";
 
 const isCase = (value: string): value is CaseId => caseList.some((style) => style.id === value);
@@ -20,5 +20,5 @@ export function CaseConverter() {
     [edit, setOptions],
   );
   useAddress("case", bench.options.to, "title", apply, ready);
-  return <StepBench bench={bench} about={`${bench.options.to}-case`} views={["plain"]} />;
+  return <StepBench bench={bench} about={`${bench.options.to}-case`} views={["plain"]} answer={<Glimpse text={bench.result?.output ?? ""} />} />;
 }

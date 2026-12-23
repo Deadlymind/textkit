@@ -2,6 +2,7 @@
 
 import { plural, t } from "@/i18n";
 import { copy, readableSize, toast } from "@/kit";
+import { withEnds } from "@/lib/text/ends";
 import { countGraphemes } from "@/lib/text/segment";
 
 export const textFiles = ".txt,.md,.markdown,.csv,.tsv,.json,.log,.html,.htm,.xml,.yaml,.yml,.srt,.vtt,.ini,.conf,.sql,.js,.ts,.css,.py,.rtf,text/*";
@@ -10,12 +11,21 @@ const largest = 25_000_000;
 export const editableLength = 1_000_000;
 export const shownLength = 300_000;
 
+/** What a file has besides its words. It gets that back when it is saved. */
+export interface FileForm {
+  /** The line breaks of Windows. */
+  crlf?: boolean;
+  /** A byte order mark at the start. */
+  mark?: boolean;
+}
+
 export interface TextFile {
   text: string;
   /** The file's name without its ending. */
   name: string;
   file: File;
   encoding?: string;
+  mark?: boolean;
 }
 
 /**
@@ -71,7 +81,7 @@ export function copyText(text: string): Promise<boolean> {
   return copy(text, plural(text.length > 100_000 ? text.length : countGraphemes(text), "Copied {count} character", "Copied {count} characters"));
 }
 
-export const textBlob = (text: string, crlf = false): Blob => new Blob([crlf ? text.replace(/\n/g, "\r\n") : text], { type: "text/plain;charset=utf-8" });
+export const textBlob = (text: string, { crlf, mark }: FileForm = {}): Blob => new Blob([mark ? "\ufeff" : "", withEnds(text, crlf ? "\r\n" : "\n")], { type: "text/plain;charset=utf-8" });
 
 /** "minutes.txt" and "clean" make "minutes-clean"; a text without a name is one of ours. */
 export const exportName = (name: string | null, about: string): string => `${name || "textkit"}-${about}`;

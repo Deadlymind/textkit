@@ -6,10 +6,12 @@ import { pieClub, sampleFor } from "@/lib/samples";
 import { newId, soundSteps } from "@/lib/shelf";
 import { defaultCountOptions, type CountOptions } from "@/lib/text/count";
 import { defaultDiffOptions, type DiffOptions } from "@/lib/text/diff";
+import { endsOf, evenEnds } from "@/lib/text/ends";
 import { defaultLoremOptions, defaultRandomOptions, type LoremOptions, type RandomOptions } from "@/lib/text/generate";
 import { defaultStepOptions, withStep, type Step, type StepOptions, type StepTool } from "@/lib/text/steps";
 import type { ToolSlug } from "@/lib/tools";
-import { deskFlag, retypeEarly } from "./desk-wait";
+import { deskFlag } from "./desk-wait";
+import type { FileForm } from "./files";
 
 /** The options of the tools that report on a text or make one instead of changing it. */
 export interface OtherOptions {
@@ -41,18 +43,18 @@ export const defaultToolOptions: ToolOptions = {
  * Everything on the desk. The text people see is never stored: it is the text it started from,
  * run through the steps. That is why steps can be changed, moved and taken back at any time.
  */
-export interface DeskState {
+export interface DeskState extends FileForm {
   /** Where the text starts; null while every tool still shows its own sample. */
   text: string | null;
   /** The minutes from the front page are on the desk, in place of the samples of the tools. */
   minutes?: boolean;
   /** The name of the opened file without its ending. */
   name: string | null;
-  /** The file had the line breaks of Windows: it gets them back when it is saved. */
-  crlf?: boolean;
   steps: readonly Step[];
   /** The second text of the comparison; null while it shows its sample. */
   other: string | null;
+  /** The file it came from, if it is one. */
+  otherFile?: FileForm & { name: string };
   /** The options of each tool the way they were left. */
   options: Partial<ToolOptions>;
 }
@@ -79,12 +81,15 @@ export interface Desk {
    */
   type: (text: string, folded: number, other?: string) => void;
   /** Another text altogether, from a file, the clipboard or a tool. */
-  put: (text: string, name?: string | null) => void;
+  put: (text: string, name?: string | null, mark?: boolean) => void;
   /** Another text for a chain that stays as it is. */
-  swap: (text: string, name?: string | null) => void;
-  setOther: (text: string | null, label?: string) => void;
-  /** Two texts to compare, without any steps. */
-  compare: (text: string, other: string) => void;
+  swap: (text: string, name?: string | null, mark?: boolean) => void;
+  /** Typing into the second text of the comparison. */
+  typeOther: (text: string) => void;
+  /** Another second text altogether. */
+  setOther: (text: string | null, file?: { name: string; mark?: boolean }) => void;
+  /** The two texts of the comparison as they stand, each in the place of the other. */
+  turn: (text: string, other: string) => void;
   /** Take the sheet of the front page along to a tool. */
   takeMinutes: () => void;
   /**
@@ -116,7 +121,8 @@ export function useDesk(): Desk {
 }
 
 /** Text boxes know one kind of line break only. */
-const even = (text: string) => ({ text: text.replace(/\r\n?/g, "\n"), crlf: text.includes("\r\n") });
+const fromWindows = (text: string) => endsOf(text) === "\r\n";
+const even = (text: string, mark = false) => ({ text: evenEnds(text), crlf: fromWindows(text), mark });
 
 const untouched = (state: DeskState) => state.text === null && !state.minutes && state.other === null && !state.steps.length && !Object.keys(state.options).length;
 
@@ -137,7 +143,6 @@ export function DeskProvider({ children }: { children: ReactNode }) {
     reset({ ...blank, ...saved.state, steps: soundSteps(saved.state.steps) });
     setOpened(saved.opened);
   });
-  useEffect(retypeEarly, []);
   useEffect(() => {
     if (ready) opening.current = false;
   }, [ready]);
@@ -179,14 +184,25 @@ export function DeskProvider({ children }: { children: ReactNode }) {
           return same ? now : { ...now, options: { ...now.options, [tool]: { ...before, ...options } } };
         }, `options:${tool}:${Object.keys(options).join()}`),
       type: (text: string, folded: number, other?: string) => change((now) => ({ ...now, text, steps: folded ? now.steps.slice(folded) : now.steps, other: now.other ?? other ?? null }), "typing"),
-      put: (text: string, name: string | null = null) => {
-        change((now) => ({ ...now, ...even(text), name, steps: [] }));
+      put: (text: string, name: string | null = null, mark = false) => {
+        change((now) => ({ ...now, ...even(text, mark), name, steps: [] }));
         setOpened(null);
       },
-      swap: (text: string, name: string | null = null) => change((now) => ({ ...now, ...even(text), name })),
-      setOther: (other: string | null, label?: string) => change((now) => ({ ...now, other: other === null ? null : even(other).text }), label),
-      compare: (text: string, other: string) => {
-        change((now) => ({ ...now, text, other, steps: [] }));
+      swap: (text: string, name: string | null = null, mark = false) => change((now) => ({ ...now, ...even(text, mark), name })),
+      typeOther: (other: string) => change((now) => ({ ...now, other }), "typing-second"),
+      setOther: (other: string | null, file?: { name: string; mark?: boolean }) =>
+        change((now) => ({ ...now, other: other === null ? null : evenEnds(other), otherFile: other !== null && file ? { ...file, crlf: fromWindows(other) } : undefined })),
+      turn: (text: string, other: string) => {
+        change(({ name, crlf, mark, otherFile, ...now }) => ({
+          ...now,
+          text,
+          other,
+          steps: [],
+          name: otherFile?.name ?? null,
+          crlf: otherFile?.crlf,
+          mark: otherFile?.mark,
+          otherFile: name === null ? undefined : { name, crlf, mark },
+        }));
         setOpened(null);
       },
       takeMinutes: () => change((now) => (now.text === null && !now.minutes ? { ...now, minutes: true } : now)),

@@ -18,8 +18,8 @@ export function useTextIntake(enabled = true): { strip: ReactNode; field: ReactN
   const desk = useDesk();
   const { steps } = desk.state;
   const put = useCallback(
-    (text: string, name?: string | null) => {
-      desk.put(text, name);
+    (text: string, name?: string | null, mark?: boolean) => {
+      desk.put(text, name, mark);
       if (!steps.length) return false;
       // The old steps belonged to the old text. Often they are exactly what the new one needs too.
       toast(t("The new text starts without steps."), { id: "steps", action: { label: t("Run the same steps on it"), onClick: () => desk.setSteps(steps, text) } });
@@ -37,7 +37,7 @@ export function useTextIntake(enabled = true): { strip: ReactNode; field: ReactN
     dropText: t("Drop the text file here"),
     onFiles: async ([file]) => {
       const opened = await readTextFile(file, language);
-      if (opened && !put(opened.text, opened.name)) sayOpened(opened);
+      if (opened && !put(opened.text, opened.name, opened.mark)) sayOpened(opened);
     },
   });
   useCommands([

@@ -100,3 +100,45 @@ describe("wrapText", () => {
     expect(wrapText("🎉🎉🎉 🎉🎉🎉 🎉🎉🎉", { width: 7, breakLongWords: false })).toBe("🎉🎉🎉 🎉🎉🎉\n🎉🎉🎉");
   });
 });
+
+describe("words and lines in every script", () => {
+  it("shortens by the words that the counter counts", () => {
+    const words = (text: string, limit: number) => truncateText(text, { ...defaultTruncateOptions, unit: "words", limit });
+    expect(words("one two — three four", 3)).toBe("one two — three…");
+    expect(words("我喜欢红茶和绿茶", 5)).toBe("我喜欢红茶…");
+    expect(words("one two", 2)).toBe("one two");
+    // The full stop is no third word, so nothing is missing.
+    expect(words("one two.", 2)).toBe("one two.");
+  });
+
+  it("shortens between words, also where no gap shows them", () => {
+    // "ฉัน|รัก|ภาษา|ไทย" has 11 signs, 8 of them before the last word.
+    const short = truncateText("ฉันรักภาษาไทย", { ...defaultTruncateOptions, limit: 10, wordBoundary: true });
+    expect(short).toBe("ฉันรักภาษา…");
+    expect(truncateText("Pie and “tea” now", { ...defaultTruncateOptions, limit: 11, wordBoundary: true })).toBe("Pie and…");
+  });
+
+  it("keeps a number and its unit on one line", () => {
+    expect(wrapText("It weighs 10\u00a0kg today", { width: 12, breakLongWords: false })).toBe("It weighs\n10\u00a0kg today");
+  });
+
+  it("only takes the gap where it breaks a line", () => {
+    expect(wrapText("one  two   three four", { width: 14, breakLongWords: false })).toBe("one  two\nthree four");
+    expect(wrapText("a tab\there and more of it", { width: 12, breakLongWords: false })).toBe("a tab\there\nand more of\nit");
+  });
+
+  it("breaks Chinese between characters, but never before a full stop", () => {
+    expect(wrapText("我喜欢红茶。他喜欢绿茶。", { width: 5, breakLongWords: false })).toBe("我喜欢红\n茶。他喜欢\n绿茶。");
+  });
+
+  it("breaks Thai between words", () => {
+    expect(wrapText("ฉันรักภาษาไทย", { width: 8, breakLongWords: false }).split("\n").join("")).toBe("ฉันรักภาษาไทย");
+    expect(wrapText("ฉันรักภาษาไทย", { width: 6, breakLongWords: false })).toBe("ฉันรัก\nภาษา\nไทย");
+  });
+
+  it("changes nothing but line breaks", () => {
+    const text = "  A  list, “with” 10\u00a0kg — of\ttea and 我喜欢红茶。  \n\n    code  here  \nend";
+    for (const width of [1, 5, 9, 20])
+      for (const breakLongWords of [true, false]) expect(wrapText(text, { width, breakLongWords }).replace(/\s+/g, "")).toBe(text.replace(/\s+/g, ""));
+  });
+});

@@ -10,7 +10,7 @@ export type HiddenKind = "zeroWidth" | "spaces" | "controls" | "direction" | "lo
 export const hiddenKinds: readonly HiddenKind[] = ["zeroWidth", "spaces", "controls", "direction", "lookAlikes", "styled"];
 
 export interface HiddenOptions extends Record<HiddenKind, boolean> {
-  /** Leave no-break spaces where good typography puts them: before ; : ! ? » and inside numbers. */
+  /** Leave what somebody put there with care: spaces that hold a number and its unit together, and direction marks in Arabic. */
   keepTypography: boolean;
 }
 
@@ -108,13 +108,32 @@ function replacementFor(char: string, code: number, kind: HiddenKind): string {
 
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}、。，．「」『』（）！？：；・]/u;
 
-/** Whether a space or full-width letter is where the rules of the language want it. */
-function wellPlaced(text: string, at: number, code: number, kind: HiddenKind): boolean {
-  const before = text[at - 1] ?? "";
-  const after = text[at + (code > 0xffff ? 2 : 1)] ?? "";
-  if (code === 0xa0 || code === 0x202f) return /[;:!?»›%€$£°]/.test(after) || /[«‹]/.test(before) || (/\d/.test(before) && /\d/.test(after));
-  if (code === 0x3000 || (kind === "styled" && code >= 0xff10 && code <= 0xff5a)) return CJK.test(before) || CJK.test(after) || (code !== 0x3000 && /[\uff10-\uff5a]/.test(before + after));
-  return false;
+/** Scripts that some marks belong to: there they are no leftovers. */
+const RIGHT_TO_LEFT = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}]/u;
+const WITHOUT_GAPS = /[\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+
+/**
+ * Tells for one text whether a character is where the rules of the language want it: "10 kg" and
+ * "Dr. Li" that must not be torn apart, the gap in « oui », the marks that keep a phone number in
+ * an Arabic text the right way round, the places where a Khmer line may break.
+ */
+function inPlace(text: string): (at: number, code: number, kind: HiddenKind) => boolean {
+  let rightToLeft: boolean | undefined;
+  return (at, code, kind) => {
+    const before = text[at - 1] ?? "";
+    const after = text[at + (code > 0xffff ? 2 : 1)] ?? "";
+    if (code === 0xa0 || code === 0x202f || code === 0x2009) {
+      if (/\p{N}/u.test(before) && /[\p{L}\p{N}%‰°€$£¥]/u.test(after)) return true;
+      if (code === 0x2009) return false;
+      if (/[;:!?»›%]/.test(after) || /[«‹§№$€£¥]/.test(before)) return true;
+      return before === "." && /(?:^|[^\p{L}\p{M}])(?:\p{Lu}\p{Ll}?|\p{Ll})\.$/u.test(text.slice(Math.max(0, at - 4), at));
+    }
+    // An override shows a text in another order than it has: that one is never needed.
+    if (kind === "direction") return code !== 0x202d && code !== 0x202e && (rightToLeft ??= RIGHT_TO_LEFT.test(text));
+    if (code === 0x200b) return WITHOUT_GAPS.test(before) && WITHOUT_GAPS.test(after);
+    if (code === 0x3000 || (kind === "styled" && code >= 0xff10 && code <= 0xff5a)) return CJK.test(before) || CJK.test(after) || (code !== 0x3000 && /[\uff10-\uff5a]/.test(before + after));
+    return false;
+  };
 }
 
 /** Letters of other alphabets with a Latin twin. Each entry: the letter, its twin, what the letter is called. */
@@ -259,18 +278,15 @@ export function hiddenName(code: number): CharacterName {
   return { text: `${code >= 0x80 && code <= 0x9f ? "Control" : "Character"} ${pad(code)}`, rare: true };
 }
 
-function wanted(text: string, at: number, code: number, kind: HiddenKind, options: HiddenOptions): boolean {
-  return options[kind] && !(options.keepTypography && wellPlaced(text, at, code, kind));
-}
-
 /** Where the hidden characters are, in order, at most `limit` of them. */
 export function findHidden(text: string, options: HiddenOptions = defaultHiddenOptions, limit = 5000): HiddenHit[] {
   const hits: HiddenHit[] = [];
+  const belongs = inPlace(text);
   INVISIBLE.lastIndex = 0;
   for (let match = INVISIBLE.exec(text); match && hits.length < limit; match = INVISIBLE.exec(text)) {
     const code = match[0].codePointAt(0) ?? 0;
     const kind = kindOf(code);
-    if (wanted(text, match.index, code, kind, options)) hits.push({ at: match.index, length: match[0].length, code, kind, to: replacementFor(match[0], code, kind) });
+    if (options[kind] && !(options.keepTypography && belongs(match.index, code, kind))) hits.push({ at: match.index, length: match[0].length, code, kind, to: replacementFor(match[0], code, kind) });
   }
   if (options.lookAlikes) {
     let more = 0;
@@ -327,11 +343,12 @@ export function fixHidden(text: string, options: HiddenOptions = defaultHiddenOp
     parts.push(text.slice(from));
     shifted = parts.join("");
   }
+  const belongs = inPlace(text);
   // Every look-alike and its twin are one code unit long, so `shifted` lines up with `text`.
   const output = shifted.replace(INVISIBLE, (char: string, at: number) => {
     const code = char.codePointAt(0) ?? 0;
     const kind = kindOf(code);
-    if (options.keepTypography && wellPlaced(text, at, code, kind)) return char;
+    if (options.keepTypography && belongs(at, code, kind)) return char;
     const to = replacementFor(char, code, kind);
     note(at, code, kind, to);
     if (!options[kind]) return char;
@@ -342,15 +359,23 @@ export function fixHidden(text: string, options: HiddenOptions = defaultHiddenOp
 }
 
 /** Where `removeInvisible` changes something. */
-export const findInvisible = (text: string): Span[] => locate(text, INVISIBLE).filter(({ from }) => kindOf(text.codePointAt(from) ?? 0) !== "styled");
+export function findInvisible(text: string): Span[] {
+  const belongs = inPlace(text);
+  return locate(text, INVISIBLE).filter(({ from }) => {
+    const code = text.codePointAt(from) ?? 0;
+    const kind = kindOf(code);
+    return kind !== "styled" && !belongs(from, code, kind);
+  });
+}
 
-/** Used by the text cleaner: everything without width goes, every odd space becomes a plain one. */
+/** Used by the text cleaner: everything without width goes, every odd space becomes a plain one. What belongs there stays. */
 export function removeInvisible(text: string): { text: string; count: number } {
   let count = 0;
-  const output = text.replace(INVISIBLE, (char: string) => {
+  const belongs = inPlace(text);
+  const output = text.replace(INVISIBLE, (char: string, at: number) => {
     const code = char.codePointAt(0) ?? 0;
     const kind = kindOf(code);
-    if (kind === "styled") return char;
+    if (kind === "styled" || belongs(at, code, kind)) return char;
     count += 1;
     return replacementFor(char, code, kind);
   });

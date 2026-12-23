@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { curlQuotes, curlyQuotes, normalizeQuotes } from "./quotes";
+import { curlQuotes, curlyQuotes, mixedQuotes, normalizeQuotes } from "./quotes";
 
 describe("normalizeQuotes", () => {
   it("takes the gap inside French quotes with it", () => {
@@ -43,5 +43,18 @@ describe("curlQuotes", () => {
   it("changes nothing the second time", () => {
     const once = curlQuotes(`"It's 'fine'," she said.`).text;
     expect(curlQuotes(once)).toEqual({ text: once, count: 0 });
+  });
+});
+
+describe("mixed marks", () => {
+  it("only counts marks for the same thing", () => {
+    expect(mixedQuotes("“Yes”, it's fine")).toBeNull();
+    expect(mixedQuotes("“Yes” or 'no'")).toBeNull();
+    expect(mixedQuotes("it’s here and it's there")).toMatchObject({ to: "straight" });
+  });
+
+  it("leaves code out", () => {
+    expect(mixedQuotes("“Type” `echo \"hi\"` now")).toBeNull();
+    expect(curlQuotes(`"Type" \`echo "hi"\` now`).text).toBe("“Type” `echo \"hi\"` now");
   });
 });

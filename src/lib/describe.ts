@@ -33,6 +33,7 @@ const cleanWords = (o: CleanOptions): string[] =>
     o.punctuationSpaces && t("gaps before commas"),
     o.collapseSpaces && t("double spaces"),
     o.trimLines && t("line ends"),
+    o.trimIndents && t("line starts"),
     o.collapseBlankLines && t("wide gaps"),
   ].filter((entry) => typeof entry === "string");
 

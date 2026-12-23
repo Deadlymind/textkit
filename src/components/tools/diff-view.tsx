@@ -1,13 +1,31 @@
 "use client";
 
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { plural, t } from "@/i18n";
 import { number } from "@/lib/presentation";
 import type { DiffPart, DiffResult, DiffRow } from "@/lib/text/diff";
 import s from "./diff.module.css";
 
-const PAGE = 1500;
+/** How many rows are shown at once. */
+export const PAGE = 1500;
+
+/** The part of a long comparison that is on show. */
+export interface Portion {
+  from: number;
+  to: number;
+}
+
+/** A line break that came or went is given a sign. It is drawn, so nobody copies it along. */
+function Breaks({ text = "" }: { text?: string }) {
+  if (!text.includes("\n")) return text;
+  return text.split(/(?=\n)/).map((piece, index) => (
+    <Fragment key={index}>
+      {piece.startsWith("\n") ? <i className={s.break} /> : null}
+      {piece}
+    </Fragment>
+  ));
+}
 
 /** One side of a changed line, with the words that differ picked out. */
 function Detail({ parts, side, whole }: { parts: DiffPart[] | undefined; side: "a" | "b"; whole: string }) {
@@ -27,26 +45,14 @@ function Skip({ count, span }: { count: number; span: number }) {
   );
 }
 
-/** Rows with a number of the change they begin, so that one can go from change to change. */
+/** Rows with the number of the change they begin, so that one can go from change to change. */
 interface Marked {
   row: DiffRow;
   /** Set on the first row of a change. */
-  hunk: number | null;
+  hunk: number | undefined;
 }
 
-function numbered(rows: readonly DiffRow[]): Marked[] {
-  let hunk = -1;
-  let before = false;
-  return rows.map((row) => {
-    const changed = row.t === "insert" || row.t === "delete" || row.t === "change";
-    const starts = changed && !before;
-    before = changed;
-    if (starts) hunk += 1;
-    return { row, hunk: starts ? hunk : null };
-  });
-}
-
-const place = (hunk: number | null) => (hunk === null ? {} : { "data-hunk": hunk, tabIndex: -1 });
+const place = (hunk: number | undefined) => (hunk === undefined ? {} : { "data-hunk": hunk, tabIndex: -1 });
 
 function Split({ rows }: { rows: readonly Marked[] }) {
   return (
@@ -89,7 +95,7 @@ function Split({ rows }: { rows: readonly Marked[] }) {
 }
 
 function Inline({ rows }: { rows: readonly Marked[] }) {
-  const line = (key: string, kind: "equal" | "delete" | "insert", an: number | undefined, bn: number | undefined, hunk: number | null, content: ReactNode) => (
+  const line = (key: string, kind: "equal" | "delete" | "insert", an: number | undefined, bn: number | undefined, hunk: number | undefined, content: ReactNode) => (
     <tr key={key} data-t={kind} {...place(hunk)}>
       <td>{an === undefined ? "" : number(an)}</td>
       <td>{bn === undefined ? "" : number(bn)}</td>
@@ -114,13 +120,13 @@ function Inline({ rows }: { rows: readonly Marked[] }) {
       <tbody>
         {rows.map(({ row, hunk }, index) => {
           if (row.t === "skip") return <Skip key={index} count={row.count} span={4} />;
-          if (row.t === "equal") return line(`${index}`, "equal", row.an, row.bn, null, row.b);
+          if (row.t === "equal") return line(`${index}`, "equal", row.an, row.bn, undefined, row.b);
           if (row.t === "delete") return line(`${index}`, "delete", row.an, undefined, hunk, <del>{row.a}</del>);
           if (row.t === "insert") return line(`${index}`, "insert", undefined, row.bn, hunk, <ins>{row.b}</ins>);
           return (
             <Fragment key={index}>
               {line(`${index}a`, "delete", row.an, undefined, hunk, <Detail parts={row.parts} side="a" whole={row.a} />)}
-              {line(`${index}b`, "insert", undefined, row.bn, null, <Detail parts={row.parts} side="b" whole={row.b} />)}
+              {line(`${index}b`, "insert", undefined, row.bn, undefined, <Detail parts={row.parts} side="b" whole={row.b} />)}
             </Fragment>
           );
         })}
@@ -130,8 +136,7 @@ function Inline({ rows }: { rows: readonly Marked[] }) {
 }
 
 /** Words or characters: the running text with the pieces that differ. */
-function Flow({ parts, side }: { parts: readonly DiffPart[]; side: "a" | "b" | "both" }) {
-  let hunk = -1;
+function Flow({ parts, first, hunks, side }: { parts: readonly DiffPart[]; first: number; hunks: ReadonlyMap<number, number>; side: "a" | "b" | "both" }) {
   const nodes: ReactNode[] = [];
   parts.forEach((part, index) => {
     if (part.hiddenCharacters) {
@@ -142,17 +147,15 @@ function Flow({ parts, side }: { parts: readonly DiffPart[]; side: "a" | "b" | "
       );
     } else if (part.t === 0) nodes.push(<Fragment key={index}>{side === "a" ? part.a : (part.b ?? part.a)}</Fragment>);
     else if (part.t === -1 ? side !== "b" : side !== "a") {
-      if (index === 0 || parts[index - 1].t === 0) hunk += 1;
-      const starts = part.t === -1 || index === 0 || parts[index - 1].t === 0;
-      const at = side !== "b" && starts ? place(hunk) : {};
+      const at = place(hunks.get(first + index));
       nodes.push(
         part.t === -1 ? (
           <del key={index} {...at}>
-            {part.a}
+            <Breaks text={part.a} />
           </del>
         ) : (
           <ins key={index} {...at}>
-            {part.b}
+            <Breaks text={part.b} />
           </ins>
         ),
       );
@@ -165,31 +168,40 @@ function Flow({ parts, side }: { parts: readonly DiffPart[]; side: "a" | "b" | "
   );
 }
 
-/** A comparison, side by side or in one column. Very long ones come in portions. */
-export function DiffView({ result, inline }: { result: DiffResult; inline: boolean }) {
-  const [shown, setShown] = useState(PAGE);
-  const rows = useMemo(() => numbered(result.rows ?? []), [result.rows]);
+/**
+ * A comparison, side by side or in one column. Very long ones come in portions. `starts` are the
+ * places where a change begins.
+ */
+export function DiffView({ result, starts, inline, portion: { from, to }, onPortion }: { result: DiffResult; starts: readonly number[]; inline: boolean; portion: Portion; onPortion: (next: Portion) => void }) {
+  const hunks = new Map(starts.map((index, hunk) => [index, hunk]));
   const total = result.rows?.length ?? result.parts?.length ?? 0;
-  const parts = (result.parts ?? []).slice(0, shown);
+  const rows = (result.rows ?? []).slice(from, to).map((row, index): Marked => ({ row, hunk: hunks.get(from + index) }));
+  const flow = { parts: (result.parts ?? []).slice(from, to), first: from, hunks };
+  const shown = Math.min(to, total) - from;
   return (
     <>
+      {from > 0 ? (
+        <p className={s.more}>
+          <Button onClick={() => onPortion({ from: Math.max(0, from - PAGE), to })}>{t("Show what comes before")}</Button>
+        </p>
+      ) : null}
       {result.rows ? (
         // The keyboard has to reach a table that scrolls sideways.
         <div className={s.scroll} tabIndex={0} role="region" aria-label={t("Differences")}>
-          {inline ? <Inline rows={rows.slice(0, shown)} /> : <Split rows={rows.slice(0, shown)} />}
+          {inline ? <Inline rows={rows} /> : <Split rows={rows} />}
         </div>
       ) : inline ? (
-        <Flow parts={parts} side="both" />
+        <Flow {...flow} side="both" />
       ) : (
         <div className={s.columns}>
-          <Flow parts={parts} side="a" />
-          <Flow parts={parts} side="b" />
+          <Flow {...flow} side="a" />
+          <Flow {...flow} side="b" />
         </div>
       )}
-      {total > shown ? (
+      {total > to ? (
         <p className={s.more}>
           {result.rows ? t("Showing {shown} of {total} rows.", { shown: number(shown), total: number(total) }) : t("Showing {shown} of {total} pieces.", { shown: number(shown), total: number(total) })}{" "}
-          <Button onClick={() => setShown(shown + PAGE * 2)}>{t("Show more")}</Button>
+          <Button onClick={() => onPortion({ from, to: to + PAGE * 2 })}>{t("Show more")}</Button>
         </p>
       ) : null}
     </>

@@ -1,5 +1,6 @@
 import { locale, t } from "@/i18n";
 import { formatDuration } from "@/lib/text/count";
+import type { PatternProblem } from "@/lib/text/replace";
 
 export function number(value: number, digits = 0) {
   return value.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -40,22 +41,23 @@ export function duration(seconds: number) {
 
 export const TOO_LONG = "This took too long and was stopped. Try a shorter text or a simpler pattern.";
 export const FAILED = "Could not process this text.";
-/** What Chrome says about a broken pattern. Other browsers use words of their own, which only those see who read English. */
-const explained = new Set([
-  TOO_LONG,
-  "Unterminated group",
-  "Unmatched ')'",
-  "Unterminated character class",
-  "Range out of order in character class",
-  "Nothing to repeat",
-  "numbers out of order in {} quantifier",
-  "Invalid group",
-  "Invalid capture group name",
-  "\\ at end of pattern",
-]);
+/** What is wrong with a pattern. Every browser has other words for it, and most only have English ones. */
+const PROBLEMS: Record<PatternProblem, string> = {
+  openGroup: "A ( is never closed. To look for the sign itself, write \\(",
+  closeGroup: "A ) was never opened. To look for the sign itself, write \\)",
+  openClass: "A [ is never closed. To look for the sign itself, write \\[",
+  range: "A range in [ ] runs backwards. It goes upwards, as in [a-z]",
+  repeat: "Nothing stands in front of * + ? or {2} to be repeated. To look for the sign itself, write \\*",
+  order: "The first number has to be the smaller one, as in {2,5}",
+  groupName: "A group cannot have this name. Try letters only, as in (?<year>…)",
+  property: "This kind of character does not exist. Try \\p{L} for letters or \\p{N} for numbers",
+  ending: "A \\ at the end belongs to nothing. To look for the sign itself, write \\\\",
+  other: "This pattern cannot be read. Check its brackets and signs.",
+};
+const isProblem = (message: string): message is PatternProblem => Object.hasOwn(PROBLEMS, message);
 
-/** An error of the engine in the visitor's language. Only these are looked up: the text being worked on is never a key. */
-export function diagnostic(message: string, fallback = FAILED): string {
-  if (locale() === "en") return message;
-  return t(explained.has(message) ? message : fallback);
+/** An error of the engine in the visitor's language. The text being worked on is never looked up. */
+export function diagnostic(message: string): string {
+  if (isProblem(message)) return t(PROBLEMS[message]);
+  return t(message === TOO_LONG ? TOO_LONG : FAILED);
 }

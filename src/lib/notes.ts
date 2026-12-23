@@ -1,5 +1,5 @@
 import { plural, t } from "@/i18n";
-import type { Finding, FindingKind } from "./text/findings";
+import { curls, type Finding, type FindingKind } from "./text/findings";
 
 /** What the reader says about a finding, and what the button next to it does. */
 export interface Note {
@@ -23,4 +23,7 @@ const words: Record<FindingKind, (n: number) => Note> = {
   addresses: (n) => ({ title: plural(n, "{count} email address", "{count} email addresses"), action: t("Copy as a list") }),
 };
 
-export const noteOn = (finding: Pick<Finding, "kind" | "count">): Note => words[finding.kind](finding.count);
+export function noteOn({ kind, count, fix }: Pick<Finding, "kind" | "count" | "fix">): Note {
+  const note = words[kind](count);
+  return kind === "mixedQuotes" && curls(fix) ? { ...note, action: t("Curl them all") } : note;
+}

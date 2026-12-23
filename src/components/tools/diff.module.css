@@ -131,6 +131,12 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.break::before {
+  content: "↵";
+  content: "↵" / "";
+  margin-inline-start: 0.1em;
+  font-style: normal;
+}
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

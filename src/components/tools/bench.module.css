@@ -13,13 +13,15 @@
     "options result"
     "below below";
 }
+/* What is different has to show without scrolling down to it. */
 .bench[data-layout="compare"] {
-  --sheet-height: 19rem;
+  --sheet-height: 14rem;
   grid-template-areas:
     "text options other"
     "result result result";
 }
 .tabs,
+.answer,
 .close,
 .toggle {
   display: none;
@@ -56,7 +58,7 @@
 }
 /* The heads of all columns are equally high, so that the sheets under them begin on one line: first
    the note breaks into two lines. Only when that is not enough the views get a row of their own, and
-   the heads beside it grow along, see useLevelHeads. */
+   the heads beside it grow along, see useLevelSheets. */
 .head,
 .optionsHead {
   display: flex;
@@ -187,11 +189,17 @@
     display: none;
   }
 }
-/* A third line in the head would push this sheet lower than the one beside it. */
+/* Three views take the first line, the note gets the second. */
 @container pane (max-width: 24rem) {
   .head:has(.extra button:nth-child(3)) .note {
-    display: none;
+    order: 1;
+    flex-basis: 100%;
   }
+}
+/* These have grown along with the higher row beside them. */
+.strip[data-tall],
+.actions[data-tall] {
+  align-content: start;
 }
 .options {
   grid-area: options;
@@ -281,6 +289,19 @@
   .head {
     min-height: 2rem;
     padding-bottom: 0.25rem;
+  }
+  /* What the tool has found out, while the text covers it. */
+  .answer {
+    display: block;
+    margin-inline-start: auto;
+    padding-top: 0.15em;
+    font-size: 0.9375rem;
+    font-weight: 650;
+    line-height: 1.2;
+    text-align: end;
+  }
+  .note:has(+ .answer) {
+    flex: 0 1 auto;
   }
   /* The tab says it already. */
   .tabs ~ .pane .head h2,

@@ -20,7 +20,7 @@ import { diagnostic, duration, number } from "@/lib/presentation";
 import { newId } from "@/lib/shelf";
 import { defaultCountOptions } from "@/lib/text/count";
 import type { Job } from "@/lib/text/engine";
-import { curlFix, toStep, type Finding, type FindingKind, type Fix } from "@/lib/text/findings";
+import { curlFix, curls, fixes, toStep, type Finding, type FindingKind, type Fix } from "@/lib/text/findings";
 import { runChain } from "@/lib/text/steps";
 import { useLocale } from "@/use-locale";
 import { Leaders } from "./leaders";
@@ -126,9 +126,9 @@ export function Proof() {
     showPlace(field.current, place.from, place.to);
   };
 
-  const put = (next: string, name?: string | null) => {
+  const put = (next: string, name?: string | null, mark?: boolean) => {
     stop();
-    desk.put(next, name);
+    desk.put(next, name, mark);
   };
   const undo = () => (leaving ? stop() : desk.undo());
   const paste = async () => {
@@ -141,11 +141,11 @@ export function Proof() {
     onFiles: async ([file]) => {
       const opened = await readTextFile(file, language);
       if (!opened) return;
-      put(opened.text, opened.name);
+      put(opened.text, opened.name, opened.mark);
       sayOpened(opened);
     },
   });
-  const download = () => save(textBlob(text, state.crlf), `${exportName(state.name, "clean")}.txt`);
+  const download = () => save(textBlob(text, state), `${exportName(state.name, "clean")}.txt`);
   const openCleaner = () => {
     if (state.text === null) desk.takeMinutes();
     desk.edit(null);
@@ -246,7 +246,13 @@ export function Proof() {
         ) : text.trim() ? (
           <div className={s.lead}>
             <h2>{steps.length ? t("Nothing left to fix.") : t("Nothing to fix in this text.")}</h2>
-            <ButtonLink kind="main" href="/tools/text-cleaner/" onClick={openCleaner}>
+            {/* Whoever has fixed a text wants to have it. */}
+            {steps.length ? (
+              <Button kind="main" icon={Copy} onClick={() => void copyText(text)}>
+                {t("Copy the text")}
+              </Button>
+            ) : null}
+            <ButtonLink kind={steps.length ? undefined : "main"} href="/tools/text-cleaner/" onClick={openCleaner}>
               {t("Open in the text cleaner")}
             </ButtonLink>
           </div>
@@ -279,7 +285,8 @@ export function Proof() {
                     <Button onClick={() => settle(finding)}>{action}</Button>
                   )}
                   {finding.kind === "mixedQuotes" ? (
-                    <Button onClick={() => settle(finding, curlFix)}>{t("Curl them all")}</Button>
+                    // The text has more of one kind, so that one comes first. This is the other one.
+                    <Button onClick={() => settle(finding, curls(finding.fix) ? fixes.mixedQuotes : curlFix)}>{curls(finding.fix) ? t("Straighten them") : t("Curl them all")}</Button>
                   ) : null}
                 </span>
               </li>

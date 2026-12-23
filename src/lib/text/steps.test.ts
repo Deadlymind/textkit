@@ -53,6 +53,57 @@ describe("steps", () => {
   });
 });
 
+/** A small text that gives every tool something to do. */
+const sheet = "“The  pie” was late.\nThe pie was late.\n\n- butter  \n- flour\n- butter\nWrite to sam@pie.example or call 030 1234 at 5 p.m. and ask for the the  menu.";
+
+describe("a text from Windows", () => {
+  it.each(stepTools)("%s gives it back with its own line ends, and else as any other text", (tool) => {
+    const step = { id: "x", tool, options: defaultStepOptions[tool] } as Step;
+    const plain = runStep(sheet, step).output;
+    expect(runStep(sheet.replaceAll("\n", "\r\n"), step).output).toBe(plain.replaceAll("\n", "\r\n"));
+  });
+  it("is one when most of its line ends are, so that a stray one turns none of the others", () => {
+    expect(runStep("b\nc\r\na\n", sort).output).toBe("a\nb\nc\n");
+    expect(runStep("b\r\nc\na\r\n", sort).output).toBe("a\r\nb\r\nc\r\n");
+  });
+  it("comes back as it was, letter by letter, when there is nothing to do", () => {
+    const mixed = "a\r\nb\nc\rd";
+    expect(runStep(mixed, { id: "x", tool: "clean", options: defaultCleanOptions }).output).toBe(mixed);
+    expect(runStep(mixed, { id: "x", tool: "lines", options: defaultLineOptions }).output).toBe(mixed);
+  });
+  it("lets a search find line breaks", () => {
+    const replace: Step = { id: "x", tool: "replace", options: { ...defaultReplaceOptions, find: "\\n", replace: "; ", regex: true } };
+    expect(runStep("a\r\nb\r\nc", replace)).toMatchObject({ output: "a; b; c", count: 2 });
+  });
+});
+
+describe("a chain", () => {
+  const with_ = (options: Partial<typeof defaultCleanOptions>): Step => ({ id: "c", tool: "clean", options: { ...defaultCleanOptions, ...options } });
+  const pool: Step[] = [
+    ...stepTools.map((tool) => ({ id: tool, tool, options: defaultStepOptions[tool] }) as Step),
+    with_({ quotes: "curly", doubledWords: true, lineBreaks: "unwrap" }),
+    with_({ stripHtml: true, removeAccents: true, trimIndents: true, collapseBlankLines: true }),
+    sort,
+    { id: "r", tool: "replace", options: { ...defaultReplaceOptions, find: "(\\w+) (\\w+)", replace: "$2 $1", regex: true } },
+    { id: "u", tool: "case", options: { to: "sentence" } },
+  ];
+  it("is the same as its tools one after another, whatever the order", () => {
+    let seed = 7;
+    const next = (most: number) => {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      return seed % most;
+    };
+    for (const text of [sheet, sheet.replaceAll("\n", "\r\n")])
+      for (let round = 0; round < 60; round++) {
+        const steps = Array.from({ length: 2 + next(4) }, () => pool[next(pool.length)]);
+        // Three hundred copies of three hundred copies prove nothing more.
+        const chain = steps.filter((step, index) => step.tool !== "repeat" || index === 0);
+        const single = chain.reduce((now, step) => runStep(now, step, "en").output, text);
+        expect(runChain(text, chain, "en").output).toBe(single);
+      }
+  });
+});
+
 describe("withStep", () => {
   const clean = (options: Partial<typeof defaultCleanOptions>, id: string): Step => ({
     id,
@@ -104,6 +155,8 @@ describe("engine", () => {
   it("marks where a search finds something", () => {
     expect(findMatches("pie and Pie", { ...defaultReplaceOptions, find: "pie" })).toEqual([{ from: 0, to: 3 }, { from: 8, to: 11 }]);
     expect(findMatches("abc", { ...defaultReplaceOptions, find: "x*", regex: true })).toEqual([]);
+    // In front of an emoji the search used to start over for ever.
+    expect(findMatches("a😀bx", { ...defaultReplaceOptions, find: "x*", regex: true })).toEqual([{ from: 4, to: 5 }]);
     expect(findMatches("abc", { ...defaultReplaceOptions, find: "(", regex: true })).toEqual([]);
   });
 });

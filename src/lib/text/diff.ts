@@ -1,10 +1,12 @@
 import { splitGraphemes, splitLines } from "./segment";
+import { eachWord } from "./words";
 
 export type DiffMode = "line" | "word" | "char";
 
 export interface DiffOptions {
   mode: DiffMode;
   ignoreCase: boolean;
+  /** Spaces, tabs and blank lines have no say. When words are compared, line breaks have none either. */
   ignoreWhitespace: boolean;
   /** Hide long unchanged stretches and keep a little context around each change. */
   collapse: boolean;
@@ -32,16 +34,24 @@ export type DiffRow =
   | { t: "skip"; count: number };
 
 export interface DiffStats {
+  /** Lines, words or characters, whichever is compared. Punctuation and gaps are not words. */
   added: number;
   removed: number;
   unchanged: number;
-  /** 0 to 100: how much of the two texts is shared. */
+  /**
+   * 0 to 100: how many of the characters in both texts belong to what they share. Measured the same
+   * way in every mode, and 100 only when there is no difference at all.
+   */
   similarity: number;
 }
 
 export interface DiffResult {
   mode: DiffMode;
   identical: boolean;
+  /** Only this text ends with a line break. No line is missing on the other side, so it is not counted as one. */
+  lastBreak?: "a" | "b";
+  /** Changes in word mode that only touch punctuation or gaps. */
+  others?: number;
   /** True when the texts were too different to align in detail within the time limit. */
   approximate: boolean;
   stats: DiffStats;
@@ -61,7 +71,7 @@ const TIME_LIMIT_MS = 6000;
  * Myers' shortest edit script over two integer sequences. Returns runs covering both sequences,
  * or null when the edit distance is beyond what is worth computing.
  */
-function myers(a: Int32Array, b: Int32Array, aStart: number, aEnd: number, bStart: number, bEnd: number): Run[] | null {
+function myers(a: Int32Array, b: Int32Array, aStart: number, aEnd: number, bStart: number, bEnd: number, time: number): Run[] | null {
   const n = aEnd - aStart;
   const m = bEnd - bStart;
   if (n === 0 && m === 0) return [];
@@ -71,7 +81,7 @@ function myers(a: Int32Array, b: Int32Array, aStart: number, aEnd: number, bStar
   const offset = max + 1;
   const v = new Int32Array(2 * max + 3);
   const trace: Int32Array[] = [];
-  const deadline = Date.now() + TIME_LIMIT_MS;
+  const deadline = Date.now() + time;
   let found = -1;
   for (let d = 0; d <= max; d++) {
     if ((d & 63) === 63 && Date.now() > deadline) return null;
@@ -151,7 +161,7 @@ function tidy(runs: Run[]): Run[] {
 }
 
 /** Compare two sequences of keys. `approximate` is set when the middle could not be aligned. */
-export function diffKeys(aKeys: string[], bKeys: string[]): { runs: Run[]; approximate: boolean } {
+export function diffKeys(aKeys: string[], bKeys: string[], time = TIME_LIMIT_MS): { runs: Run[]; approximate: boolean } {
   const ids = new Map<string, number>();
   const encode = (keys: string[]) => {
     const out = new Int32Array(keys.length);
@@ -179,7 +189,7 @@ export function diffKeys(aKeys: string[], bKeys: string[]): { runs: Run[]; appro
   const runs: Run[] = [];
   if (start > 0) runs.push([0, 0, start, 0, start]);
   let approximate = false;
-  const middle = myers(a, b, start, aEnd, start, bEnd);
+  const middle = myers(a, b, start, aEnd, start, bEnd, time);
   if (middle) runs.push(...middle);
   else {
     approximate = true;
@@ -190,24 +200,71 @@ export function diffKeys(aKeys: string[], bKeys: string[]): { runs: Run[]; appro
   return { runs: tidy(runs), approximate };
 }
 
-// Marks stay with their letter: Hindi and Thai vowel signs and decomposed accents are not words of their own.
-const WORD_TOKEN = /\s+|[\p{L}\p{N}_][\p{L}\p{N}\p{M}_]*|[^\s\p{L}\p{N}_]\p{M}*/gu;
+/** Gaps in one piece, everything else sign by sign: an emoji or a letter with its accents is one sign. */
+function pushBetween(tokens: string[], text: string): void {
+  for (const piece of text.match(/\s+|\S+/g) ?? []) {
+    if (/\s/.test(piece[0])) tokens.push(piece);
+    else tokens.push(...splitGraphemes(piece));
+  }
+}
 
 export function tokenize(text: string, mode: DiffMode): string[] {
   if (mode === "line") return text.length === 0 ? [] : splitLines(text);
-  if (mode === "word") return text.match(WORD_TOKEN) ?? [];
   // Graphemes keep emoji and accented letters whole; very long texts fall back to code points.
-  return text.length <= 200_000 ? splitGraphemes(text) : Array.from(text);
+  if (mode === "char") return text.length <= 200_000 ? splitGraphemes(text) : Array.from(text);
+  const tokens: string[] = [];
+  let at = 0;
+  eachWord(text, (from, to) => {
+    if (from > at) pushBetween(tokens, text.slice(at, from));
+    tokens.push(text.slice(from, to));
+    at = to;
+  });
+  if (at < text.length) pushBetween(tokens, text.slice(at));
+  return tokens;
 }
 
-function keyOf(token: string, mode: DiffMode, options: Pick<DiffOptions, "ignoreCase" | "ignoreWhitespace">): string {
-  let key = token;
-  if (options.ignoreWhitespace) {
-    if (mode === "line") key = key.trim().replace(/\s+/g, " ");
-    else if (/^\s+$/.test(key)) key = " ";
+const isGap = (token: string): boolean => !/\S/.test(token);
+const isWord = (token: string): boolean => /[\p{L}\p{N}]/u.test(token);
+
+/** What is compared, and what is shown for it. */
+interface Pieces {
+  tokens: string[];
+  keys: string[];
+}
+
+/** Words or characters. When gaps have no say, each one is shown with the piece in front of it and not compared. */
+function piecesOf(text: string, mode: "word" | "char", { ignoreCase, ignoreWhitespace }: Pick<DiffOptions, "ignoreCase" | "ignoreWhitespace">): Pieces {
+  const all = tokenize(text, mode);
+  const keyOf = (token: string) => (ignoreCase ? token.toLowerCase() : token);
+  if (!ignoreWhitespace) return { tokens: all, keys: all.map(keyOf) };
+  const tokens: string[] = [];
+  const keys: string[] = [];
+  let lead = "";
+  for (const token of all) {
+    if (!isGap(token)) {
+      tokens.push(lead + token);
+      keys.push(keyOf(token));
+      lead = "";
+    } else if (tokens.length) tokens[tokens.length - 1] += token;
+    else lead += token;
   }
-  if (options.ignoreCase) key = key.toLowerCase();
-  return key;
+  return { tokens, keys };
+}
+
+/** Letters, digits and signs: the length of a text without its gaps. */
+const weigh = (text: string): number => {
+  let gaps = 0;
+  for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) <= 32 || (text.charCodeAt(i) > 127 && /\s/.test(text[i]))) gaps += 1;
+  return text.length - gaps;
+};
+const weighAll = (tokens: readonly string[], from = 0, to = tokens.length): number => {
+  let sum = 0;
+  for (let i = from; i < to; i++) sum += weigh(tokens[i]);
+  return sum;
+};
+function alike(shared: number, total: number, identical: boolean): number {
+  if (identical) return 100;
+  return total === 0 ? 0 : Math.min(99.9, (shared * 100) / total);
 }
 
 function toParts(aTokens: string[], bTokens: string[], runs: Run[]): DiffPart[] {
@@ -265,88 +322,212 @@ function collapseRows(rows: DiffRow[]): DiffRow[] {
   return out;
 }
 
+const LONGEST_LINE = 200_000;
+const DETAIL_TIME_MS = 2500;
+
 /** Word-level detail for a pair of changed lines, when the lines are similar enough for it to help. */
-function inlineParts(a: string, b: string, options: DiffOptions): DiffPart[] | undefined {
-  if (a.length > 4000 || b.length > 4000) return undefined;
-  const aTokens = tokenize(a, "word");
-  const bTokens = tokenize(b, "word");
-  const { runs } = diffKeys(
-    aTokens.map((t) => keyOf(t, "word", options)),
-    bTokens.map((t) => keyOf(t, "word", options)),
-  );
+function inlineParts(a: string, b: string, options: DiffOptions, time: number): { parts: DiffPart[]; shared: number } | undefined {
+  if (time <= 0 || a.length > LONGEST_LINE || b.length > LONGEST_LINE) return undefined;
+  const left = piecesOf(a, "word", options);
+  const right = piecesOf(b, "word", options);
+  const { runs, approximate } = diffKeys(left.keys, right.keys, time);
+  if (approximate) return undefined;
   let shared = 0;
-  for (const [t, a0, a1] of runs) if (t === 0) for (let i = a0; i < a1; i++) if (/\S/.test(aTokens[i])) shared += 1;
-  const meaningful = (tokens: string[]) => tokens.filter((t) => /\S/.test(t)).length;
-  const total = Math.max(meaningful(aTokens), meaningful(bTokens));
+  for (const [t, a0, a1, b0, b1] of runs) if (t === 0) shared += weighAll(left.tokens, a0, a1) + weighAll(right.tokens, b0, b1);
+  const total = weigh(a) + weigh(b);
   if (total === 0 || shared / total < 0.3) return undefined;
-  return toParts(aTokens, bTokens, runs);
+  return { parts: toParts(left.tokens, right.tokens, runs), shared };
 }
 
-export function diffTexts(a: string, b: string, options: DiffOptions = defaultDiffOptions): DiffResult {
-  const { mode } = options;
-  const aTokens = tokenize(a, mode);
-  const bTokens = tokenize(b, mode);
-  // A final line break ends the last line on both sides; it is not one more (empty) line.
-  if (mode === "line" && aTokens.length > 1 && bTokens.length > 1 && aTokens[aTokens.length - 1] === "" && bTokens[bTokens.length - 1] === "") {
-    aTokens.pop();
-    bTokens.pop();
-  }
-  const { runs, approximate } = diffKeys(
-    aTokens.map((t) => keyOf(t, mode, options)),
-    bTokens.map((t) => keyOf(t, mode, options)),
-  );
+const PAIRS = 150_000;
+const RELATED = 0.4;
 
+/**
+ * Which removed line became which added one. The order stays, and the pairs have as many words in
+ * common as possible, so a line put in between does not shift all the others.
+ */
+function pairUp(before: readonly string[], after: readonly string[], options: DiffOptions): [number, number][] {
+  const n = before.length;
+  const m = after.length;
+  if (n === 0 || m === 0 || (n === 1 && m === 1)) return [];
+  const bags = (lines: readonly string[]) =>
+    lines.map((line) => {
+      const words = new Map<string, number>();
+      let weight = 0;
+      // The beginning of a very long line says enough.
+      for (const [index, key] of piecesOf(line.slice(0, 4000), "word", options).keys.entries()) {
+        if (index > 400 || isGap(key)) continue;
+        words.set(key, (words.get(key) ?? 0) + 1);
+        weight += key.length;
+      }
+      return { words, weight };
+    });
+  const left = bags(before);
+  const right = bags(after);
+  const likeness = (i: number, j: number): number => {
+    const [small, large] = left[i].words.size < right[j].words.size ? [left[i], right[j]] : [right[j], left[i]];
+    let shared = 0;
+    for (const [word, count] of small.words) shared += Math.min(count, large.words.get(word) ?? 0) * word.length;
+    const total = small.weight + large.weight;
+    return total ? (2 * shared) / total : 0;
+  };
+  // Long blocks, and those of long lines, are only searched near the diagonal.
+  const words = left.reduce((sum, bag) => sum + bag.words.size, 0) / n;
+  const reach = Math.min(PAIRS, (PAIRS * 20) / Math.max(1, words)) / n;
+  const half = Math.max(2, Math.ceil(reach / 2), Math.abs(n - m) > reach ? 2 : Math.abs(n - m));
+  const width = 2 * half + 1;
+  const first = (i: number) => Math.round((i * m) / n) - half;
+  const score = new Float32Array((n + 1) * width);
+  const from = new Uint8Array((n + 1) * width);
+  const at = (i: number, j: number): number => {
+    const k = j - first(i);
+    return i < 0 || j < 0 || j > m || k < 0 || k >= width ? -1 : i * width + k;
+  };
+  for (let i = 0; i <= n; i++) {
+    for (let j = Math.max(0, first(i)); j <= Math.min(m, first(i) + width - 1); j++) {
+      const here = at(i, j);
+      let best = 0;
+      let way = 0;
+      const up = at(i - 1, j);
+      const back = at(i, j - 1);
+      if (up >= 0 && score[up] >= best) [best, way] = [score[up], 1];
+      if (back >= 0 && score[back] > best) [best, way] = [score[back], 2];
+      const both = i && j ? at(i - 1, j - 1) : -1;
+      if (both >= 0) {
+        const like = likeness(i - 1, j - 1);
+        if (like >= RELATED && score[both] + like > best) [best, way] = [score[both] + like, 3];
+      }
+      if (!way && j) way = 2;
+      score[here] = best;
+      from[here] = way;
+    }
+  }
+  const pairs: [number, number][] = [];
+  let i = n;
+  let j = m;
+  while (i > 0 && j > 0) {
+    const here = at(i, j);
+    if (here < 0) break;
+    if (from[here] === 3) pairs.push([--i, --j]);
+    else if (from[here] === 1) i -= 1;
+    else j -= 1;
+  }
+  return pairs.reverse();
+}
+
+function diffLines(a: string, b: string, options: DiffOptions): DiffResult {
+  const left = tokenize(a, "line");
+  const right = tokenize(b, "line");
+  // A final line break ends the last line; it is not one more (empty) line.
+  const ends = (lines: string[]) => lines.length > 1 && lines[lines.length - 1] === "";
+  const [aEnds, bEnds] = [ends(left), ends(right)];
+  if (aEnds) left.pop();
+  if (bEnds) right.pop();
+  const lastBreak = aEnds === bEnds || options.ignoreWhitespace || !a || !b ? undefined : aEnds ? "a" : "b";
+
+  // Without a say, blank lines are left out here and put back between two lines that both texts have.
+  const numbers = (lines: readonly string[]) => lines.flatMap((line, index) => (options.ignoreWhitespace && isGap(line) ? [] : [index]));
+  const aAt = numbers(left);
+  const bAt = numbers(right);
+  const keyOf = (line: string) => {
+    const key = options.ignoreWhitespace ? line.trim().replace(/\s+/g, " ") : line;
+    return options.ignoreCase ? key.toLowerCase() : key;
+  };
+  const { runs, approximate } = diffKeys(aAt.map((at) => keyOf(left[at])), bAt.map((at) => keyOf(right[at])));
+
+  const rows: DiffRow[] = [];
+  const deadline = Date.now() + DETAIL_TIME_MS;
   let added = 0;
   let removed = 0;
   let unchanged = 0;
-  const visible = (tokens: string[], from: number, to: number) => {
-    if (mode !== "word") return to - from;
-    let n = 0;
-    for (let i = from; i < to; i++) if (/\S/.test(tokens[i])) n += 1;
-    return n;
+  let shared = 0;
+  let total = 0;
+  const equal = (i: number, j: number) => {
+    const an = aAt[i];
+    const bn = bAt[j];
+    if (options.ignoreWhitespace) {
+      const gap = Math.min(an - (i ? aAt[i - 1] : -1), bn - (j ? bAt[j - 1] : -1)) - 1;
+      for (let k = gap; k > 0; k--) rows.push({ t: "equal", a: left[an - k], b: right[bn - k], an: an - k + 1, bn: bn - k + 1 });
+    }
+    rows.push({ t: "equal", a: left[an], b: right[bn], an: an + 1, bn: bn + 1 });
+    unchanged += 1;
+    const weight = weigh(left[an]) + weigh(right[bn]);
+    shared += weight;
+    total += weight;
   };
-  for (const [t, a0, a1, b0, b1] of runs) {
-    if (t === 0) unchanged += visible(aTokens, a0, a1);
-    else if (t === -1) removed += visible(aTokens, a0, a1);
-    else added += visible(bTokens, b0, b1);
-  }
-  const total = unchanged * 2 + added + removed;
-  const stats: DiffStats = { added, removed, unchanged, similarity: total === 0 ? 100 : (unchanged * 2 * 100) / total };
-  const identical = runs.every((r) => r[0] === 0);
-
-  if (mode !== "line") {
-    const parts = toParts(aTokens, bTokens, runs);
-    return { mode, identical, approximate, stats, parts: options.collapse ? collapseParts(parts) : parts };
-  }
-
-  const rows: DiffRow[] = [];
-  let detailed = 0;
+  const change = (i: number, j: number) => {
+    const [an, bn] = [aAt[i], bAt[j]];
+    const detail = inlineParts(left[an], right[bn], options, deadline - Date.now());
+    shared += detail?.shared ?? 0;
+    rows.push({ t: "change", a: left[an], b: right[bn], an: an + 1, bn: bn + 1, parts: detail?.parts });
+  };
   for (let r = 0; r < runs.length; r++) {
     const [t, a0, a1, b0, b1] = runs[r];
     if (t === 0) {
-      for (let i = 0; i < a1 - a0; i++) rows.push({ t: "equal", a: aTokens[a0 + i], b: bTokens[b0 + i], an: a0 + i + 1, bn: b0 + i + 1 });
+      for (let i = 0; i < a1 - a0; i++) equal(a0 + i, b0 + i);
       continue;
     }
-    const next = runs[r + 1];
-    if (t === -1 && next && next[0] === 1) {
-      // A deletion followed by an insertion: pair the lines up as changes.
-      const pairs = Math.min(a1 - a0, next[4] - next[3]);
-      for (let i = 0; i < pairs; i++) {
-        const left = aTokens[a0 + i];
-        const right = bTokens[next[3] + i];
-        const parts = detailed < 3000 ? inlineParts(left, right, options) : undefined;
-        if (parts) detailed += 1;
-        rows.push({ t: "change", a: left, b: right, an: a0 + i + 1, bn: next[3] + i + 1, parts });
-      }
-      for (let i = a0 + pairs; i < a1; i++) rows.push({ t: "delete", a: aTokens[i], an: i + 1 });
-      for (let i = next[3] + pairs; i < next[4]; i++) rows.push({ t: "insert", b: bTokens[i], bn: i + 1 });
-      r += 1;
-      continue;
+    // A deletion with the insertion behind it: some of the lines were changed, others are gone or new.
+    const next = t === -1 && runs[r + 1]?.[0] === 1 ? runs[r + 1] : null;
+    if (next) r += 1;
+    const [aFrom, aTo, bFrom, bTo] = next ? [a0, a1, next[3], next[4]] : [a0, a1, b0, b1];
+    const gone = aAt.slice(aFrom, aTo).map((at) => left[at]);
+    const come = bAt.slice(bFrom, bTo).map((at) => right[at]);
+    removed += gone.length;
+    added += come.length;
+    total += weighAll(gone) + weighAll(come);
+    let i = 0;
+    let j = 0;
+    for (const [pi, pj] of [...pairUp(gone, come, options), [gone.length, come.length] as [number, number]]) {
+      // As many lines on both sides: each stands beside the one that took its place.
+      if (pi - i === pj - j) while (i < pi) change(aFrom + i++, bFrom + j++);
+      while (i < pi) rows.push({ t: "delete", a: gone[i], an: aAt[aFrom + i++] + 1 });
+      while (j < pj) rows.push({ t: "insert", b: come[j], bn: bAt[bFrom + j++] + 1 });
+      if (pi < gone.length && pj < come.length) change(aFrom + i++, bFrom + j++);
     }
-    if (t === -1) for (let i = a0; i < a1; i++) rows.push({ t: "delete", a: aTokens[i], an: i + 1 });
-    else for (let i = b0; i < b1; i++) rows.push({ t: "insert", b: bTokens[i], bn: i + 1 });
   }
-  return { mode, identical, approximate, stats, rows: options.collapse ? collapseRows(rows) : rows };
+  const identical = !lastBreak && added === 0 && removed === 0;
+  const stats: DiffStats = { added, removed, unchanged, similarity: alike(shared, total, identical) };
+  return { mode: "line", identical, approximate, ...(lastBreak ? { lastBreak } : {}), stats, rows: options.collapse ? collapseRows(rows) : rows };
+}
+
+/** Both texts have plain line breaks: whoever has read them from files knows whether their ends were the same. */
+export function diffTexts(a: string, b: string, options: DiffOptions = defaultDiffOptions): DiffResult {
+  const { mode } = options;
+  if (mode === "line") return diffLines(a, b, options);
+  const left = piecesOf(a, mode, options);
+  const right = piecesOf(b, mode, options);
+  const { runs, approximate } = diffKeys(left.keys, right.keys);
+  let added = 0;
+  let removed = 0;
+  let unchanged = 0;
+  let shared = 0;
+  let others = 0;
+  const countIn = (tokens: string[], from: number, to: number) => {
+    if (mode === "char") return to - from;
+    let n = 0;
+    for (let i = from; i < to; i++) if (isWord(tokens[i])) n += 1;
+    return n;
+  };
+  runs.forEach(([t, a0, a1, b0, b1], index) => {
+    if (t === 0) {
+      unchanged += countIn(left.tokens, a0, a1);
+      shared += weighAll(left.tokens, a0, a1) + weighAll(right.tokens, b0, b1);
+      return;
+    }
+    const gone = countIn(left.tokens, a0, a1);
+    const come = countIn(right.tokens, b0, b1);
+    removed += gone;
+    added += come;
+    // The second half of a replacement was looked at with the first.
+    if (t === 1 && runs[index - 1]?.[0] === -1) return;
+    const next = t === -1 && runs[index + 1]?.[0] === 1 ? runs[index + 1] : null;
+    if (gone + come + (next ? countIn(right.tokens, next[3], next[4]) : 0) === 0) others += 1;
+  });
+  const identical = runs.every((run) => run[0] === 0);
+  const stats: DiffStats = { added, removed, unchanged, similarity: alike(shared, weighAll(left.tokens) + weighAll(right.tokens), identical) };
+  const parts = toParts(left.tokens, right.tokens, runs);
+  return { mode, identical, approximate, ...(others ? { others } : {}), stats, parts: options.collapse ? collapseParts(parts) : parts };
 }
 
 /**
@@ -369,4 +550,17 @@ export function formatDiff(result: DiffResult, marker?: (count: number, unit: "l
   return (result.parts ?? [])
     .map((p) => p.hiddenCharacters && marker ? `\n⋯ ${marker(p.hiddenCharacters, "char")} ⋯\n` : (p.t === 0 ? (p.b ?? p.a ?? "") : p.t === -1 ? `[-${p.a ?? ""}-]` : `{+${p.b ?? ""}+}`))
     .join("");
+}
+
+/** Where each change begins: the index of its first row or part. */
+export function changeStarts({ rows, parts }: DiffResult): number[] {
+  const starts: number[] = [];
+  let before = false;
+  const look = (changed: boolean, index: number) => {
+    if (changed && !before) starts.push(index);
+    before = changed;
+  };
+  rows?.forEach((row, index) => look(row.t !== "equal" && row.t !== "skip", index));
+  parts?.forEach((part, index) => look(part.t !== 0, index));
+  return starts;
 }

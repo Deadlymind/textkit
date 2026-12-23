@@ -26,7 +26,7 @@ export type Job =
   | { tool: "glance"; text: string; language?: string }
   | { tool: "readability"; text: string }
   | { tool: "matches"; text: string; options: ReplaceOptions }
-  | { tool: "places"; text: string; kind: ExtractKind }
+  | { tool: "places"; text: string; kind: ExtractKind; language?: string }
   | { tool: "diff"; a: string; b: string; options: DiffOptions }
   | { tool: "lorem"; options: LoremOptions }
   | { tool: "random"; options: RandomOptions };
@@ -58,7 +58,8 @@ export function findMatches(text: string, options: ReplaceOptions, limit = mostM
   const places: Span[] = [];
   if (!pattern) return places;
   for (let match = pattern.exec(text); match && places.length < limit; match = pattern.exec(text)) {
-    if (match[0] === "") pattern.lastIndex += 1;
+    // Behind an empty match the search goes on after a whole character. In the middle of an emoji it would start over for ever.
+    if (match[0] === "") pattern.lastIndex = match.index + (pattern.unicode && (text.codePointAt(match.index) ?? 0) > 0xffff ? 2 : 1);
     else places.push({ from: match.index, to: match.index + match[0].length });
   }
   return places;
@@ -85,7 +86,7 @@ function run(job: Job): Results[keyof Results] {
     case "matches":
       return findMatches(job.text, job.options);
     case "places":
-      return findPlaces(job.text, job.kind, mostMarks);
+      return findPlaces(job.text, job.kind, mostMarks, job.language);
     case "diff":
       return diffTexts(job.a, job.b, job.options);
     case "lorem":

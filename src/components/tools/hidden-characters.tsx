@@ -86,7 +86,7 @@ export function HiddenCharacters() {
       views={["list", "plain"]}
       listName={t("Found")}
       list={<Found result={result} />}
-      note={result ? plural(result.count, "{count} of {total} taken care of", "{count} of {total} taken care of", { total: number(total) }) : ""}
+      note={result && total ? plural(result.count, "{count} of {total} taken care of", "{count} of {total} taken care of", { total: number(total) }) : result && text ? t("Nothing is hidden") : ""}
     />
   );
 }

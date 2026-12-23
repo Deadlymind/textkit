@@ -137,6 +137,7 @@ export function Readability() {
           id: "result",
           name: t("How it reads"),
           note: slow ? t("Working…") : result?.total ? plural(result.total, "{count} sentence", "{count} sentences") : null,
+          answer: result?.total ? plural(result.total, "{count} sentence", "{count} sentences") : null,
           natural: true,
           body: wrong ? (
             <p className={s.error} role="alert">

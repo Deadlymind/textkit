@@ -4,7 +4,7 @@ import { Dices } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Check, Choice, Group, NumberBox, Pick, TextBox } from "@/components/ui/fields";
 import { t } from "@/i18n";
-import { defaultLineOptions, type SortBy } from "@/lib/text/lines";
+import { defaultLineOptions, type CopyRange, type SortBy } from "@/lib/text/lines";
 import s from "./options.module.css";
 import { freshSeed, type PanelProps } from "./types";
 
@@ -21,6 +21,12 @@ const orders = [
   { value: "shuffle", label: "Random shuffle", by: "shuffle", down: false },
 ] as const satisfies readonly { value: string; label: string; by: SortBy; down: boolean }[];
 type Order = (typeof orders)[number]["value"];
+
+const ranges: readonly { value: CopyRange; label: string }[] = [
+  { value: "text", label: "In the whole text" },
+  { value: "block", label: "In the same list or paragraph" },
+  { value: "next", label: "Right below each other" },
+];
 
 export function LinesPanel({ options, onChange, result }: PanelProps<"lines">) {
   const order = orders.find((entry) => entry.by === options.sortBy && entry.down === options.sortDescending) ?? orders.find((entry) => entry.by === options.sortBy) ?? orders[0];
@@ -48,6 +54,7 @@ export function LinesPanel({ options, onChange, result }: PanelProps<"lines">) {
         <Check label={t("Remove duplicate lines")} count={result?.duplicatesRemoved} checked={options.dedupe} onChange={(dedupe) => onChange({ dedupe })}>
           <Check label={t("Ignore capital letters")} checked={options.dedupeIgnoreCase} onChange={(dedupeIgnoreCase) => onChange({ dedupeIgnoreCase })} />
           <Check label={t("Ignore extra spaces")} checked={options.dedupeIgnoreWhitespace} onChange={(dedupeIgnoreWhitespace) => onChange({ dedupeIgnoreWhitespace })} />
+          <Pick label={t("Look for copies")} value={options.dedupeWithin} options={ranges.map(({ value, label }) => ({ value, label: t(label) }))} onChange={(dedupeWithin) => onChange({ dedupeWithin })} />
           <Choice
             label={t("When lines repeat, keep")}
             value={options.dedupeKeep}

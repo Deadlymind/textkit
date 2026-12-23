@@ -34,7 +34,7 @@ export function Extractor() {
     [edit, setOptions],
   );
   useAddress("type", kind, "emails", apply, ready);
-  const job = useMemo<Extract<Job, { tool: "places" }>>(() => ({ tool: "places", text, kind }), [text, kind]);
+  const job = useMemo<Extract<Job, { tool: "places" }>>(() => ({ tool: "places", text, kind, language: bench.language }), [text, kind, bench.language]);
   const marks = useJob("extract-marks", job);
   const layers = useMemo(() => (marks.result && marks.of ? [{ kind: "place" as const, places: carry(marks.result, marks.of.text, text) }] : []), [marks.result, marks.of, text]);
   const found = result?.total ?? 0;
@@ -49,6 +49,7 @@ export function Extractor() {
       resultName={t("Found")}
       resultPlaceholder={text.trim() && result ? t(none[kind]) : t("Everything that matches is listed here.")}
       note={found ? `${plural(found, "{count} place", "{count} places")}${unique}` : ""}
+      answer={text.trim() && result && !found ? t("nothing found") : undefined}
     />
   );
 }

@@ -12,7 +12,7 @@ const utf16 = (text: string, little: boolean) => {
 describe("decodeText", () => {
   it("reads UTF-8 with and without a mark", () => {
     expect(decodeText(new TextEncoder().encode("Käse 🥧"))).toEqual({ text: "Käse 🥧" });
-    expect(decodeText(bytes(0xef, 0xbb, 0xbf, 0x68, 0x69))).toEqual({ text: "hi" });
+    expect(decodeText(bytes(0xef, 0xbb, 0xbf, 0x68, 0x69))).toEqual({ text: "hi", mark: true });
     expect(decodeText(bytes())).toEqual({ text: "" });
   });
 

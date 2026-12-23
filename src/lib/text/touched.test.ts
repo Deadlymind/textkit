@@ -32,6 +32,7 @@ describe("what a clean-up touches", () => {
     ["gaps before commas", { punctuationSpaces: true }],
     ["wide gaps", { collapseSpaces: true }],
     ["the ends of lines", { trimLines: true }],
+    ["the starts of lines", { trimIndents: true }],
     ["blank lines", { collapseBlankLines: true }],
   ];
   it.each(single)("marks as many places as it changes: %s", (_, options) => {
@@ -41,7 +42,7 @@ describe("what a clean-up touches", () => {
     expect(places).toHaveLength(step.count);
   });
   it("marks exactly what goes when nothing takes its place", () => {
-    const options: Partial<CleanOptions> = { stripEmoji: true, doubledWords: true, punctuationSpaces: true, collapseBlankLines: true, trimLines: true };
+    const options: Partial<CleanOptions> = { stripEmoji: true, doubledWords: true, punctuationSpaces: true, collapseBlankLines: true, trimLines: true, trimIndents: true };
     expect(without(text, cleaning(text, options))).toBe("Café — “naïve”  “so” it's \"it\"\u200b …  a\u00a0b\tthe end,  yes\nthree\nlines\n\nDone");
   });
   it("marks tags, comments, scripts and entities, but no ampersand that stays", () => {

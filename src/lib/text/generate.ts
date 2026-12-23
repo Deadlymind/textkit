@@ -1,4 +1,5 @@
 import { removeAccents } from "./clean";
+import { guessLanguage } from "./language";
 import { createRandom, splitLines } from "./segment";
 import { stopWords } from "./stopwords";
 
@@ -99,25 +100,46 @@ export interface SlugOptions {
 
 export const defaultSlugOptions: SlugOptions = { separator: "-", lowercase: true, asciiOnly: false, removeStopWords: false, maxLength: 0 };
 
+/** German writes ä as ae where there are no dots. Everywhere else the letter just loses its marks. */
+const UMLAUTS: Record<string, string> = { ä: "ae", ö: "oe", ü: "ue", Ä: "Ae", Ö: "Oe", Ü: "Ue" };
+const plainLetters = (text: string, language: string): string =>
+  removeAccents(language === "de" ? text.normalize("NFC").replace(/[äöüÄÖÜ]/g, (letter) => UMLAUTS[letter]) : text);
+
+/** What the signs & % and + are called. In other languages they are left out. */
+const SIGNS: Record<string, readonly [and: string, percent: string, plus: string]> = {
+  en: ["and", "percent", "plus"],
+  de: ["und", "prozent", "plus"],
+  fr: ["et", "pour cent", "plus"],
+  es: ["y", "por ciento", "mas"],
+  it: ["e", "per cento", "piu"],
+  pt: ["e", "por cento", "mais"],
+  nl: ["en", "procent", "plus"],
+  pl: ["i", "procent", "plus"],
+};
+
+/** ß is only used in German, and a title is often too short to tell by its words. */
+const languageOf = (text: string, page: string): string => (/ß/.test(text) ? "de" : (guessLanguage(text) ?? page));
+
 const plain = new Map<string, ReadonlySet<string>>();
-/** The common words the way they look in a slug: "don't" is "dont" and "für" is "fur" there. */
+/** The common words the way they look in a slug: "don't" is "dont" and "für" is "fuer" there. */
 function plainStopWords(language: string): ReadonlySet<string> {
   let words = plain.get(language);
   if (!words) {
-    words = new Set([...stopWords(language)].map((word) => removeAccents(word).replace(/'/g, "")));
+    words = new Set([...stopWords(language)].map((word) => plainLetters(word, language).replace(/'/g, "")));
     plain.set(language, words);
   }
   return words;
 }
 
-/** "Crème Brûlée: A 10-Minute Guide!" → "creme-brulee-a-10-minute-guide". */
-export function slugify(title: string, options: SlugOptions = defaultSlugOptions, language = "en"): string {
-  let text = removeAccents(title)
+/** "Crème Brûlée: A 10-Minute Guide!" → "creme-brulee-a-10-minute-guide". The page's language counts when the title does not show its own. */
+export function slugify(title: string, options: SlugOptions = defaultSlugOptions, page = "en", language = languageOf(title, page)): string {
+  const [and, percent, plus] = SIGNS[language] ?? ["", "", ""];
+  let text = plainLetters(title, language)
     .replace(/['’`´]/g, "")
-    .replace(/&/g, " and ")
-    .replace(/@/g, " at ")
-    .replace(/\+/g, " plus ")
-    .replace(/%/g, " percent ");
+    .replace(/&/g, ` ${and} `)
+    .replace(/@/g, language === "en" ? " at " : " ")
+    .replace(/\+/g, ` ${plus} `)
+    .replace(/%/g, ` ${percent} `);
   if (options.lowercase) text = text.toLowerCase();
   let words = text.split(options.asciiOnly ? /[^A-Za-z0-9]+/ : /[^\p{L}\p{N}\p{M}]+/u).filter(Boolean);
   if (options.removeStopWords) {
@@ -138,9 +160,11 @@ export function slugify(title: string, options: SlugOptions = defaultSlugOptions
 }
 
 /** One slug per line of input; blank lines stay blank. */
-export function slugifyLines(text: string, options: SlugOptions, language = "en"): string {
+export function slugifyLines(text: string, options: SlugOptions, page = "en"): string {
+  // All titles together show the language better than a single one.
+  const language = languageOf(text, page);
   return splitLines(text)
-    .map((line) => (line.trim() ? slugify(line, options, language) : ""))
+    .map((line) => (line.trim() ? slugify(line, options, page, language) : ""))
     .join("\n");
 }
 

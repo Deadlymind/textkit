@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { runJob } from "./engine";
-import { glance } from "./glance";
+import { glance, searchFor } from "./glance";
 
 const text = [
   "minutes of  the pie club",
@@ -14,11 +14,15 @@ const text = [
 describe("glance", () => {
   const facts = glance(text, "en");
   it("counts what the tools would count", () => {
-    expect(facts.words).toBe(36);
-    expect(facts.lines).toBe(5);
+    // 5 + 4 + 15 + 2 + 8, an address is one word.
+    expect(facts.words).toBe(34);
+    // The blank one counts too, as in the counter.
+    expect(facts.lines).toBe(6);
     expect(facts.repeatedLines).toBe(1);
     expect(facts.longestSentence).toBe(15);
-    expect(facts.top).toEqual({ term: "pie", count: 4 });
+    // Four in the sentences and two in the addresses, as a search for the word finds them.
+    expect(facts.top).toEqual({ term: "pie", count: 6 });
+    expect(runJob({ tool: "step", text, step: { id: "x", tool: "replace", options: searchFor("pie") } })).toMatchObject({ count: 6 });
   });
   it("knows how much would change with everything fixed", () => {
     expect(facts.troubles).toBe(2);

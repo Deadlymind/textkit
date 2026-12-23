@@ -1,7 +1,12 @@
+import { guessLanguage } from "./language";
+import { decimalMark, firstNumber } from "./numbers";
 import { countGraphemes, createRandom, splitLines, unescapeText } from "./segment";
 import type { Span } from "./sentences";
 
 export type SortBy = "none" | "alpha" | "natural" | "length" | "numeric" | "shuffle";
+
+/** Where a line has to stand to count as a copy: anywhere, up to the next blank line, or right below its twin. */
+export type CopyRange = "text" | "block" | "next";
 
 export interface LineOptions {
   /** Break the text on a delimiter first, so "a, b, c" becomes three lines. */
@@ -13,6 +18,7 @@ export interface LineOptions {
   dedupeIgnoreCase: boolean;
   dedupeIgnoreWhitespace: boolean;
   dedupeKeep: "first" | "last";
+  dedupeWithin: CopyRange;
   sortBy: SortBy;
   sortDescending: boolean;
   sortIgnoreCase: boolean;
@@ -39,6 +45,7 @@ export const defaultLineOptions: LineOptions = {
   dedupeIgnoreCase: false,
   dedupeIgnoreWhitespace: false,
   dedupeKeep: "first",
+  dedupeWithin: "text",
   sortBy: "none",
   sortDescending: false,
   sortIgnoreCase: true,
@@ -91,20 +98,48 @@ interface CopyOptions {
   ignoreCase?: boolean;
   ignoreWhitespace?: boolean;
   keep?: "first" | "last";
+  within?: CopyRange;
 }
 
-/** Which lines are copies of another one. Blank lines are gaps between paragraphs, not copies of each other. */
+const isFence = (line: string): boolean => /^ {0,3}(?:`{3}|~{3})/.test(line);
+
+/**
+ * Which lines are copies of another one. Blank lines are gaps between paragraphs, not copies of
+ * each other. When only a part of the text counts, lines such as "---" or "| - |" are none either,
+ * and neither is code between ```. A paragraph right below its twin may have a blank line in front.
+ */
 export function findCopies(lines: readonly string[], options: CopyOptions = {}): Set<number> {
+  const within = options.within ?? "text";
+  const near = within !== "text";
+  const fences = near && lines.filter(isFence).length % 2 === 0;
   const seen = new Set<string>();
   const copies = new Set<number>();
+  let previous = "";
+  let fenced = false;
   for (let step = 0; step < lines.length; step++) {
     const index = options.keep === "last" ? lines.length - 1 - step : step;
     let key = lines[index];
-    if (!key.trim()) continue;
+    if (!key.trim()) {
+      if (!near) continue;
+      seen.clear();
+      // Two lists may end and begin with the same entry. A whole sentence was pasted twice.
+      if (previous.length > 40) seen.add(previous);
+      continue;
+    }
+    if (near) {
+      const fence = fences && isFence(key);
+      if (fence) fenced = !fenced;
+      if (fence || fenced || !/[\p{L}\p{N}]/u.test(key)) {
+        if (within === "next") seen.clear();
+        continue;
+      }
+    }
     if (options.ignoreWhitespace) key = key.trim().replace(/\s+/g, " ");
     if (options.ignoreCase) key = key.toLowerCase();
     if (seen.has(key)) copies.add(index);
+    else if (within === "next") seen.clear();
     seen.add(key);
+    previous = key;
   }
   return copies;
 }
@@ -112,15 +147,6 @@ export function findCopies(lines: readonly string[], options: CopyOptions = {}):
 export function removeDuplicateLines(lines: string[], options: CopyOptions = {}): string[] {
   const copies = findCopies(lines, options);
   return lines.filter((_, index) => !copies.has(index));
-}
-
-// A hyphen right after a letter or digit is a hyphen, not a minus sign: item-12 holds 12, not -12.
-const FIRST_NUMBER = /(?:(?<![\p{L}\p{N}])-)?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:e[-+]?\d+)?|(?:(?<![\p{L}\p{N}])-)?\.\d+/iu;
-
-/** The first number written in a line, or NaN when there is none. */
-export function leadingNumber(line: string): number {
-  const match = FIRST_NUMBER.exec(line);
-  return match ? Number(match[0].replace(/,/g, "")) : NaN;
 }
 
 export function shuffleLines(lines: string[], seed: number): string[] {
@@ -163,10 +189,13 @@ export function sortLines(
     compare = (a, b) => length(a) - length(b);
   } else {
     const numbers = new Map<string, number>();
+    // All lines together say how decimals are written here: 1.200 stands beside 3,5 for more than a thousand.
+    const text = lines.join("\n");
+    const mark = decimalMark(text, guessLanguage(text) ?? options.language);
     const value = (s: string) => {
       let n = numbers.get(s);
       if (n === undefined) {
-        n = leadingNumber(s);
+        n = firstNumber(s, mark);
         numbers.set(s, n);
       }
       return n;
@@ -225,6 +254,7 @@ export function processLines(text: string, options: LineOptions, language?: stri
       ignoreCase: options.dedupeIgnoreCase,
       ignoreWhitespace: options.dedupeIgnoreWhitespace,
       keep: options.dedupeKeep,
+      within: options.dedupeWithin,
     });
     duplicatesRemoved = before - lines.length;
   }

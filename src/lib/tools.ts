@@ -54,7 +54,7 @@ export const tools: ToolInfo[] = [
       },
       {
         title: "Characters you cannot see",
-        body: "Zero-width spaces, byte order marks, soft hyphens, direction marks and control codes cause searches to miss and code to fail. They are removed, and non-breaking spaces become ordinary spaces. The joiners that hold emoji and some scripts together are kept.",
+        body: "Zero-width spaces, byte order marks, soft hyphens, direction marks and control codes cause searches to miss and code to fail. They are removed, and non-breaking spaces become ordinary ones, except where they belong, as in “10 kg”. The joiners that hold emoji and some scripts together are kept.",
       },
       {
         title: "Plain punctuation and letters",
@@ -80,7 +80,7 @@ export const tools: ToolInfo[] = [
       },
       {
         title: "Reading and speaking time",
-        body: "Reading time assumes 238 words a minute, the average for silent reading of English non-fiction, and speaking time assumes 150. Both speeds can be changed, which is handy for timing a speech or a voice-over.",
+        body: "Reading time assumes 238 words a minute, the average for silent reading of English non-fiction, and speaking time assumes 150. Both speeds can be changed, which is handy for timing a speech or a voice-over. In Chinese and Japanese, 17 characters take as long as 10 words.",
       },
       {
         title: "Length limits",
@@ -106,7 +106,7 @@ export const tools: ToolInfo[] = [
       },
       {
         title: "Sentence case that fixes caps lock",
-        body: "Sentence case puts a capital at the start of every sentence and on the word “I”. If the text was typed in capitals it is lowered first; otherwise acronyms such as NASA keep their capitals.",
+        body: "Sentence case puts a capital at the start of every sentence and on the word “I”. Text typed in capitals is lowered first, and so are headlines. Anywhere else, names and acronyms such as NASA keep their capitals.",
       },
       {
         title: "Naming styles for code",
@@ -132,7 +132,7 @@ export const tools: ToolInfo[] = [
       },
       {
         title: "Removing duplicates your way",
-        body: "Duplicates can be matched exactly, or ignoring capital letters and extra spaces, and you choose whether the first or the last copy stays. The order of the remaining lines is not disturbed.",
+        body: "Duplicates can be matched exactly, or ignoring capital letters and extra spaces, and you choose whether the first or the last copy stays. Look for them in the whole text, in the same list or paragraph, or only right below each other. The order of the remaining lines is not disturbed.",
       },
       {
         title: "From a list to one line and back",
@@ -184,7 +184,7 @@ export const tools: ToolInfo[] = [
       },
       {
         title: "Ignore what does not matter",
-        body: "Ignore case treats “Hello” and “hello” as the same. Ignore whitespace overlooks indentation, trailing spaces and repeated spaces, so reformatted text does not light up as changed.",
+        body: "Ignore case treats “Hello” and “hello” as the same. Ignore whitespace overlooks indentation, extra spaces and blank lines, so reformatted text does not light up as changed. When you compare by words, line breaks do not count either.",
       },
       {
         title: "Private by design",
@@ -206,7 +206,7 @@ export const tools: ToolInfo[] = [
     details: [
       {
         title: "What counts as a match",
-        body: "Emails need a name, an @ and a domain with a dot. Links are anything starting with http://, https://, ftp:// or www., with the punctuation that ends a sentence trimmed off. Numbers include decimals, negatives and thousands separators.",
+        body: "Emails need a name, an @ and a domain with a dot. Links are anything starting with http://, https://, ftp:// or www., with the punctuation that ends a sentence trimmed off. Numbers include decimals, negatives and thousands separators, as in 1,234.5 or 1.234,5.",
       },
       {
         title: "One of each",
@@ -314,7 +314,7 @@ export const tools: ToolInfo[] = [
       },
       {
         title: "Slugs that are safe in a URL",
-        body: "A slug is the readable part of a web address. Accents are removed, punctuation is dropped, “&” becomes “and”, and words are joined with hyphens or underscores. Paste several titles to get one slug per line, and set a maximum length to keep them short.",
+        body: "A slug is the readable part of a web address. Accents are removed, punctuation is dropped, “&” becomes the word for it, such as “and”, and words are joined with hyphens or underscores. Paste several titles to get one slug per line, and set a maximum length to keep them short.",
       },
       {
         title: "Random text for testing",

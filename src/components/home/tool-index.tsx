@@ -12,7 +12,7 @@ import { nameOf } from "@/lib/describe";
 import { duration, number } from "@/lib/presentation";
 import { toggleFavourite, useShelf } from "@/lib/shelf";
 import type { Job } from "@/lib/text/engine";
-import type { Glance } from "@/lib/text/glance";
+import { searchFor, type Glance } from "@/lib/text/glance";
 import { getTool, toolHref, tools, type ToolSlug } from "@/lib/tools";
 import { useLocale } from "@/use-locale";
 import s from "./tool-index.module.css";
@@ -68,6 +68,16 @@ export function ToolIndex() {
     if (desk.state.text === null) desk.takeMinutes();
     desk.edit(null);
   };
+  /** A tool opens with what its line here says, not with another of its jobs. */
+  const open = (slug: ToolSlug) => {
+    take();
+    if (!facts) return;
+    if (slug === "find-replace" && facts.top) desk.setOptions("replace", searchFor(facts.top.term));
+    if (slug === "text-extractor" && facts.found) desk.setOptions("extract", { kind: facts.found.kind });
+    if (slug === "text-generator" && facts.slug) desk.setOptions("generator", { make: "slug" });
+    // The minutes come with their tidy version. Any other text has to bring it along.
+    if (slug === "text-diff" && facts.tidied !== null && desk.state.other === null && (desk.state.text !== null || desk.state.steps.length)) desk.setOther(facts.tidied);
+  };
 
   return (
     <section className={`${s.index} wrap`} aria-labelledby="index-title">
@@ -94,7 +104,7 @@ export function ToolIndex() {
           const starred = shelf.favourites.includes(tool.slug);
           return (
             <li key={tool.slug}>
-              <Link href={toolHref(tool.slug)} onClick={take}>
+              <Link href={toolHref(tool.slug)} onClick={() => open(tool.slug)}>
                 <span className={s.name}>
                   <span>{t(tool.name)}</span>
                 </span>

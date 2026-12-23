@@ -2,6 +2,9 @@ import { trimUrl } from "./extract";
 import { countGraphemes, splitLines } from "./segment";
 import { countSentences } from "./sentences";
 import { stopWords } from "./stopwords";
+import { bareWord, countWords, eachWord, getWords } from "./words";
+
+export { countWords, getWords };
 
 export interface CountOptions {
   /** Silent reading speed, words per minute. */
@@ -61,31 +64,12 @@ export interface TextStats {
   keywords: KeywordRow[];
 }
 
-const CJK = "\\p{Script=Han}\\p{Script=Hiragana}\\p{Script=Katakana}";
-/**
- * A word is a run of letters and digits that may contain single apostrophes, hyphens, dots or
- * underscores (don't, well-known, example.com) or a comma between digits (1,000). Chinese and
- * Japanese have no spaces, so each of their characters counts as a word, as word processors do.
- */
-const WORD = new RegExp(
-  // \p{M}: the vowel signs of Hindi and Thai and the marks of decomposed accents are part of the word.
-  `[${CJK}]|(?:(?![${CJK}])[\\p{L}\\p{N}\\p{M}])+(?:(?:['’._-]|,(?=\\d))(?:(?![${CJK}])[\\p{L}\\p{N}\\p{M}])+)*`,
-  "gu",
-);
-const CJK_CHAR = new RegExp(`^[${CJK}]$`, "u");
+/** A Chinese or Japanese word has about 1.7 characters: 238 words a minute are some 400 characters a minute, 150 are 255. */
+export const signsPerWord = 1.7;
 
-export function getWords(text: string): string[] {
-  return text.match(WORD) ?? [];
-}
+const SIGN = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u30fc\uff70]$/u;
 
-export function countWords(text: string): number {
-  let n = 0;
-  WORD.lastIndex = 0;
-  while (WORD.exec(text) !== null) n += 1;
-  return n;
-}
-
-/** The most frequent words or phrases, with their share of the text. */
+/** The most frequent words or phrases, with their share of the text. An empty entry stands for a link or an address. */
 export function keywordDensity(
   words: string[],
   options: Pick<CountOptions, "keywordSize" | "excludeStopWords" | "minWordLength">,
@@ -93,14 +77,16 @@ export function keywordDensity(
   language = "en",
 ): KeywordRow[] {
   const size = options.keywordSize;
-  const lower = words.map((w) => w.toLowerCase().replace(/’/g, "'"));
+  // Only Turkish has small letters of its own: I becomes ı there.
+  const small = (word: string) => (language === "tr" ? word.toLocaleLowerCase("tr") : word.toLowerCase());
+  const lower = words.map((word) => small(bareWord(word)).replace(/’/g, "'"));
   const counts = new Map<string, number>();
   const common = stopWords(language);
-  const skip = (w: string) => (options.excludeStopWords && common.has(w)) || (size === 1 && w.length < options.minWordLength && !CJK_CHAR.test(w));
+  const skip = (w: string) => w === "" || (options.excludeStopWords && common.has(w)) || (size === 1 && w.length < options.minWordLength && !SIGN.test(w));
   const total = Math.max(0, lower.length - size + 1);
   for (let i = 0; i < total; i++) {
-    // Phrases may contain small words in the middle, but not at either end.
-    if (skip(lower[i]) || (size > 1 && skip(lower[i + size - 1]))) continue;
+    // Phrases may contain small words in the middle, but not at either end. No phrase goes across a link.
+    if (skip(lower[i]) || (size > 1 && (skip(lower[i + size - 1]) || lower[i + 1] === ""))) continue;
     const term = size === 1 ? lower[i] : lower.slice(i, i + size).join(" ");
     counts.set(term, (counts.get(term) ?? 0) + 1);
   }
@@ -193,20 +179,29 @@ export function analyzeText(text: string, options: CountOptions = defaultCountOp
       if (c === 10 && i > 0 && text.charCodeAt(i - 1) === 13) crlf += 1;
     }
   }
-  const words = getWords(text);
   const unique = new Set<string>();
+  /** For the keyword table: links and addresses count as words but are none that somebody chose. */
+  const words: string[] = [];
+  let signs = 0;
   let letters = 0;
+  let measured = 0;
   let longestWord = "";
   let longestLength = 0;
-  for (const w of words) {
-    unique.add(w.toLowerCase());
-    const length = w.length < 3 ? w.length : countGraphemes(w);
+  eachWord(text, (from, to, kind) => {
+    const word = text.slice(from, to);
+    unique.add(bareWord(word).toLowerCase());
+    if (kind === "sign") signs += 1;
+    words.push(kind === "address" ? "" : word);
+    if (kind === "address") return;
+    const length = word.length < 3 ? word.length : countGraphemes(bareWord(word));
+    measured += 1;
     letters += length;
     if (length > longestLength) {
       longestLength = length;
-      longestWord = w;
+      longestWord = word;
     }
-  }
+  });
+  const spoken = words.length - signs + signs / signsPerWord;
   const lines = text.length === 0 ? [] : splitLines(text);
   // A final line break ends the last line; it does not start another one.
   if (lines.length > 1 && lines[lines.length - 1] === "") lines.pop();
@@ -222,10 +217,10 @@ export function analyzeText(text: string, options: CountOptions = defaultCountOp
     paragraphs,
     lines: lines.length,
     bytes: utf8Bytes(text),
-    averageWordLength: words.length === 0 ? 0 : letters / words.length,
+    averageWordLength: measured === 0 ? 0 : letters / measured,
     longestWord: longestWord.length > 60 ? `${longestWord.slice(0, 60)}…` : longestWord,
-    readingSeconds: (words.length / Math.max(1, options.readingWpm)) * 60,
-    speakingSeconds: (words.length / Math.max(1, options.speakingWpm)) * 60,
+    readingSeconds: (spoken / Math.max(1, options.readingWpm)) * 60,
+    speakingSeconds: (spoken / Math.max(1, options.speakingWpm)) * 60,
     xLength: tooLongForX ? characters : xWeightedLength(text),
     sms: smsInfo(text),
     keywords: keywordDensity(words, options, 40, language),

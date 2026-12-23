@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { defaultLineOptions, leadingNumber, numberLines, processLines, removeDuplicateLines, shuffleLines, sortLines, type LineOptions } from "./lines";
+import { defaultLineOptions, numberLines, processLines, removeDuplicateLines, shuffleLines, sortLines, type LineOptions } from "./lines";
+import { firstNumber } from "./numbers";
 
 const run = (text: string, options: Partial<LineOptions>) => processLines(text, { ...defaultLineOptions, ...options });
 
@@ -35,9 +36,9 @@ describe("sortLines", () => {
   });
 
   it("reads the first number in a line", () => {
-    expect(leadingNumber("Chapter 12: intro")).toBe(12);
-    expect(leadingNumber("1,234.5 total")).toBe(1234.5);
-    expect(leadingNumber("nothing")).toBeNaN();
+    expect(firstNumber("Chapter 12: intro")).toBe(12);
+    expect(firstNumber("1,234.5 total")).toBe(1234.5);
+    expect(firstNumber("nothing")).toBeNaN();
   });
 
   it("shuffles the same way for the same seed", () => {

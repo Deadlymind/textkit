@@ -1,4 +1,5 @@
 import { countGraphemes, splitGraphemes, splitLines, unescapeText } from "./segment";
+import { eachWord } from "./words";
 
 export type ReverseBy = "characters" | "words" | "lines" | "each-line";
 
@@ -66,17 +67,20 @@ export const defaultTruncateOptions: TruncateOptions = {
 function truncateOne(text: string, options: TruncateOptions): string {
   const limit = Math.max(0, Math.floor(options.limit));
   if (options.unit === "words") {
-    const tokens = text.match(/\s+|\S+/g) ?? [];
+    // The same words that the counter counts.
     let words = 0;
     let end = 0;
-    for (let i = 0; i < tokens.length; i++) {
-      if (/\S/.test(tokens[i])) {
-        if (words === limit) return tokens.slice(0, end).join("").trimEnd() + options.ellipsis;
-        words += 1;
-        end = i + 1;
+    let cut = false;
+    eachWord(text, (_, to) => {
+      if (words === limit) {
+        cut = true;
+        return false;
       }
-    }
-    return text;
+      words += 1;
+      end = to;
+      return true;
+    });
+    return cut ? text.slice(0, end) + options.ellipsis : text;
   }
   // Short ASCII-free check first: most texts under the limit never need splitting.
   if (text.length <= limit) return text;
@@ -87,10 +91,15 @@ function truncateOne(text: string, options: TruncateOptions): string {
   const ending = counted > limit ? "" : options.ellipsis;
   const room = ending ? limit - counted : limit;
   let cut = graphemes.slice(0, room).join("");
-  if (options.wordBoundary && room < graphemes.length && /\S/.test(graphemes[room]) && /\S$/.test(cut)) {
-    // The cut landed inside a word: back up to the previous gap, unless that would leave nothing.
-    const boundary = cut.search(/\s+\S*$/);
-    if (boundary > 0) cut = cut.slice(0, boundary);
+  if (options.wordBoundary) {
+    // The cut landed inside a word: back up to where that word begins, unless that would leave nothing.
+    let boundary = cut.length;
+    eachWord(text, (from, to) => {
+      if (from < cut.length && to > cut.length) boundary = from;
+      return to < cut.length;
+    });
+    // An opening bracket or quote goes along with its word.
+    if (boundary < cut.length && /\S/.test(cut.slice(0, boundary))) cut = cut.slice(0, boundary).replace(/[\s\p{Ps}\p{Pi}]+$/u, "");
   }
   return cut.trimEnd() + ending;
 }
@@ -111,20 +120,54 @@ export interface WrapOptions {
 
 export const defaultWrapOptions: WrapOptions = { width: 80, breakLongWords: false };
 
-/** Hard-wrap every line at a column. Existing line breaks are kept, as is the indentation of each line. */
+/** The gaps where a line may end. Not the no-break spaces: those keep "10 kg" and "1 000" in one piece. */
+const GAPS = " \\t\\u1680\\u2000-\\u2006\\u2008-\\u200b\\u205f\\u3000";
+const PIECES = new RegExp(`[${GAPS}]+|[^${GAPS}]+`, "g");
+const GAP = new RegExp(`[${GAPS}]`);
+/** Scripts that are written without gaps. */
+const SIGN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\u3001-\u303f\uff00-\uffef]/u;
+const LISTED = /[\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+/** Marks that never begin a line, and marks that never end one. */
+const NOT_FIRST = /^[\p{Pe}\p{Pf}\p{M}、。，．：；！？!?,.:;…‥・ー々ゝゞヽヾ％%°～〜ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ”’"']/u;
+const NOT_LAST = /[\p{Ps}\p{Pi}“‘]$/u;
+
+/** A stretch without gaps, cut where its script lets a line end: between Chinese characters, between Thai words. */
+function partsOf(piece: string): string[] {
+  const breaks = new Set<number>();
+  if (LISTED.test(piece)) eachWord(piece, (from) => breaks.add(from));
+  const parts: string[] = [];
+  let part = "";
+  let at = 0;
+  for (const sign of splitGraphemes(piece)) {
+    const may = breaks.has(at) || (part !== "" && (SIGN.test(sign) || SIGN.test(part.slice(-1))));
+    if (part && may && !NOT_FIRST.test(sign) && !NOT_LAST.test(part)) {
+      parts.push(part);
+      part = "";
+    }
+    part += sign;
+    at += sign.length;
+  }
+  if (part) parts.push(part);
+  return parts;
+}
+
+/**
+ * Hard-wrap every line at a column. Existing line breaks are kept, as is the indentation of each
+ * line. Only the gap where a line is broken goes; all others stay as wide as they were.
+ */
 export function wrapText(text: string, options: WrapOptions): string {
   const width = Math.max(1, Math.floor(options.width) || 1);
   const out: string[] = [];
   for (const line of splitLines(text)) {
-    if (line.length <= width) {
+    if (line.length <= width || !line.trim()) {
       out.push(line);
       continue;
     }
     const indent = /^\s*/.exec(line)?.[0] ?? "";
-    const words = line.slice(indent.length).split(/\s+/).filter(Boolean);
     const indentWidth = Math.min(countGraphemes(indent), Math.max(0, width - 1));
     const prefix = indentWidth === countGraphemes(indent) ? indent : "";
     const room = width - (prefix ? indentWidth : 0);
+    let gap = "";
     let current = "";
     let currentWidth = 0;
     const flush = () => {
@@ -132,40 +175,37 @@ export function wrapText(text: string, options: WrapOptions): string {
       current = "";
       currentWidth = 0;
     };
-    for (let word of words) {
-      let wordWidth = countGraphemes(word);
-      if (options.breakLongWords && wordWidth > room) {
-        // Fill the rest of the current line, then emit full-width chunks.
-        const graphemes = splitGraphemes(word);
-        let at = 0;
-        const space = currentWidth === 0 ? room : room - currentWidth - 1;
-        if (currentWidth > 0 && space > 0) {
-          current += ` ${graphemes.slice(0, space).join("")}`;
-          at = space;
-        }
-        flush();
-        while (graphemes.length - at > room) {
-          out.push(prefix + graphemes.slice(at, at + room).join(""));
-          at += room;
-        }
-        word = graphemes.slice(at).join("");
-        wordWidth = graphemes.length - at;
-        if (wordWidth === 0) continue;
+    for (const [piece] of line.slice(indent.length).matchAll(PIECES)) {
+      if (GAP.test(piece[0])) {
+        gap = piece;
+        continue;
       }
-      if (currentWidth === 0) {
-        current = word;
-        currentWidth = wordWidth;
-      } else if (currentWidth + 1 + wordWidth <= room) {
-        current += ` ${word}`;
-        currentWidth += 1 + wordWidth;
-      } else {
-        flush();
-        current = word;
-        currentWidth = wordWidth;
+      for (let word of SIGN.test(piece) || LISTED.test(piece) ? partsOf(piece) : [piece]) {
+        let wordWidth = countGraphemes(word);
+        const gapWidth = current ? countGraphemes(gap) : 0;
+        if (currentWidth + gapWidth + wordWidth > room && options.breakLongWords && wordWidth > room) {
+          // Fill the rest of the current line, then emit full-width chunks.
+          const graphemes = splitGraphemes(word);
+          let at = Math.max(0, room - currentWidth - gapWidth);
+          if (at) current += (current ? gap : "") + graphemes.slice(0, at).join("");
+          flush();
+          while (graphemes.length - at > room) {
+            out.push(prefix + graphemes.slice(at, at + room).join(""));
+            at += room;
+          }
+          word = graphemes.slice(at).join("");
+          wordWidth = graphemes.length - at;
+        } else if (current && currentWidth + gapWidth + wordWidth > room) flush();
+        if (word) {
+          currentWidth += (current ? gapWidth : 0) + wordWidth;
+          current += (current ? gap : "") + word;
+        }
+        gap = "";
       }
     }
-    flush();
-    if (words.length === 0) out.push("");
+    // Two spaces at the end of a line mean something in Markdown.
+    if (current) out.push(prefix + current + gap);
+    else out[out.length - 1] += gap;
   }
   return out.join("\n");
 }

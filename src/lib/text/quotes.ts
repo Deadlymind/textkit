@@ -1,4 +1,5 @@
 /** Quotation marks: every curly kind to straight ones, or straight ones to those of the language. */
+import { maskCode } from "./code";
 import { locate } from "./marks";
 import type { Span } from "./sentences";
 
@@ -39,7 +40,7 @@ const BEFORE_OPENING = /[\s([{—–\-/“„«‘‚]/u;
 /** Words that begin with an apostrophe: 'tis, 'em, 's avonds, rock 'n' roll. */
 const CLIPPED = /^(?:tis|twas|twere|em|til|till|cause|bout|round|n|s|t|k|ns)(?![\p{L}\p{N}])/iu;
 
-/** Straight quotes become the curly ones of the language, apostrophes included. Feet, inches and code marks stay. */
+/** Straight quotes become the curly ones of the language, apostrophes included. Feet, inches and code stay. */
 export function curlQuotes(text: string, language = "en"): { text: string; count: number } {
   const { out, places } = curl(text, language);
   return { text: out, count: places.length };
@@ -48,8 +49,9 @@ export function curlQuotes(text: string, language = "en"): { text: string; count
 /** Where the marks are that `curlQuotes` would change. */
 export const straightQuotes = (text: string, language = "en"): Span[] => curl(text, language).places;
 
-function curl(text: string, language: string): { out: string; places: Span[] } {
+function curl(whole: string, language: string): { out: string; places: Span[] } {
   const [open, close, openInside, closeInside] = STYLES[language] ?? ENGLISH;
+  const text = maskCode(whole);
   const places: Span[] = [];
   let double = false;
   let single = false;
@@ -62,7 +64,7 @@ function curl(text: string, language: string): { out: string; places: Span[] } {
       single = false;
     }
     if (mark !== '"' && mark !== "'") {
-      out += mark;
+      out += whole[i];
       continue;
     }
     const before = i === 0 ? " " : text[i - 1];
@@ -99,4 +101,23 @@ function curl(text: string, language: string): { out: string; places: Span[] } {
     out += to;
   }
   return { out, places };
+}
+
+/** Marks that only these languages use. Made straight, a text in one of them would lose its spelling. */
+const THEIR_OWN = /[«»„‚‹›]/;
+
+/**
+ * Straight and curly marks for the same thing in one text: "one” of these. The kind there are fewer
+ * of gives way, and with as many of both the straight ones stay. Null when the marks agree: curly
+ * quotes beside a typewriter's apostrophe are common, and nobody reads them as a slip.
+ */
+export function mixedQuotes(text: string, language = "en"): { to: "straight" | "curly"; places: Span[] } | null {
+  if (!/["']/.test(text)) return null;
+  const curly = curlyQuotes(text);
+  if (!curly.length) return null;
+  const straight = straightQuotes(text, language);
+  const has = (places: readonly Span[], marks: RegExp) => places.some(({ from, to }) => marks.test(text.slice(from, to)));
+  const mixed = (has(straight, /"/) && has(curly, /[“”„‟«»]/)) || (has(straight, /'/) && has(curly, /[‘’‚‛‹›]/));
+  if (!mixed) return null;
+  return curly.length > straight.length || curly.some(({ from, to }) => THEIR_OWN.test(text.slice(from, to))) ? { to: "curly", places: straight } : { to: "straight", places: curly };
 }

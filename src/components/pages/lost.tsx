@@ -26,12 +26,21 @@ function guesses(path: string): Entry[] {
   return [...hits.values()].sort((a, b) => b.count - a.count).slice(0, 3).map((hit) => hit.entry);
 }
 
+/** A broken address shows the way it came. */
+function readable(path: string): string {
+  try {
+    return decodeURI(path);
+  } catch {
+    return path;
+  }
+}
+
 /** The address that was asked for, struck out the way a proof-reader does it, and what may have been meant. */
 export function Lost() {
   useLocale();
   const path = useSyncExternalStore(
     never,
-    () => decodeURI(window.location.pathname),
+    () => readable(window.location.pathname),
     () => "",
   );
   const meant = guesses(path);

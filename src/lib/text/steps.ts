@@ -1,6 +1,7 @@
 import { convertCase, type CaseId } from "./case";
 import { cleansNothing, cleanText, defaultCleanOptions, type CleanOptions, type CleanResult } from "./clean";
 import { countWords } from "./count";
+import { endsOf, evenEnds, withEnds } from "./ends";
 import { defaultExtractOptions, extract, type ExtractOptions, type ExtractResult } from "./extract";
 import { defaultSlugOptions, slugifyLines, type SlugOptions } from "./generate";
 import { defaultHiddenOptions, fixHidden, hiddenKinds, type HiddenOptions, type HiddenResult } from "./hidden";
@@ -67,7 +68,15 @@ export function runStep<T extends StepTool>(text: string, step: StepOf<T>, langu
   return run(text, step as Step, language) as StepResults[T];
 }
 
+/** The one place where a tool gets a text: here a text from Windows keeps its line ends. */
 function run(text: string, step: Step, language?: string): StepResults[StepTool] {
+  const even = evenEnds(text);
+  const result = apply(even, step, language);
+  if (even === text) return result;
+  return { ...result, output: result.output === even ? text : withEnds(result.output, endsOf(text)) };
+}
+
+function apply(text: string, step: Step, language?: string): StepResults[StepTool] {
   switch (step.tool) {
     case "clean":
       return cleanText(text, step.options, language);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useTouched } from "@/components/desk/use-chain";
-import { t } from "@/i18n";
+import { plural, t } from "@/i18n";
 import { cleansNothing, defaultCleanOptions, type CleanOptions } from "@/lib/text/clean";
 import { StepBench, useStepBench } from "./step-bench";
 
@@ -13,5 +13,16 @@ export function Cleaner() {
   const layers = useTouched("cleaner-marks", bench.text, bench.step, bench.language);
   const same = bench.text !== "" && !bench.pending && bench.result?.output === bench.text;
   const note = cleansNothing(bench.options) ? t("nothing is switched on") : same ? t("already clean") : undefined;
-  return <StepBench bench={bench} about="clean" layers={layers} textName={t("Messy text")} resultName={t("Clean text")} note={note} />;
+  const changes = bench.result?.steps.reduce((sum, step) => sum + step.count, 0);
+  return (
+    <StepBench
+      bench={bench}
+      about="clean"
+      layers={layers}
+      textName={t("Messy text")}
+      resultName={t("Clean text")}
+      note={note}
+      answer={note ?? (changes ? plural(changes, "{count} change", "{count} changes") : null)}
+    />
+  );
 }

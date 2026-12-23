@@ -18,12 +18,14 @@ export interface Decoded {
   text: string;
   /** Named only when it was not UTF-8. */
   encoding?: string;
+  /** It began with the byte order mark of UTF-8, which Excel and others look for. */
+  mark?: true;
 }
 
 /** Null when the bytes are not a text at all. */
 export function decodeText(bytes: Uint8Array, language = "en"): Decoded | null {
   const read = (encoding: string, from = 0) => new TextDecoder(encoding).decode(bytes.subarray(from));
-  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return { text: read("utf-8", 3) };
+  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) return { text: read("utf-8", 3), mark: true };
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return { text: read("utf-16le", 2), encoding: "UTF-16" };
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return { text: read("utf-16be", 2), encoding: "UTF-16" };
 

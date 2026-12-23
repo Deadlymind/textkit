@@ -12,6 +12,13 @@ async function saved(page: Page, act: () => Promise<unknown>): Promise<{ name: s
   return { name: download.suggestedFilename(), text: await contents(download), bytes };
 }
 const file = (name: string, text: string | Buffer, mimeType = "text/plain") => ({ name, mimeType, buffer: Buffer.from(text) });
+/** Opens a file with one of the buttons that say so. */
+async function choose(page: Page, button: Locator, ...files: ReturnType<typeof file>[]): Promise<void> {
+  const chooser = page.waitForEvent("filechooser");
+  await button.click();
+  await (await chooser).setFiles(files);
+}
+const copied = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
 
 /** Files of a ZIP that stores them without packing, as this app writes it. */
 function unzip(bytes: Buffer): Record<string, string> {
@@ -77,9 +84,15 @@ for (const size of ["desktop", "phone"] as const) {
       await expect(page.getByRole("heading", { name: "Nothing left to fix." })).toBeVisible();
       await expect(notes).toHaveCount(1);
       const clean = await text.inputValue();
-      expect(clean).not.toMatch(/[\u200b\u0456\u201c\u201d]| {2}|the the/);
+      expect(clean).not.toMatch(/[\u200b\u0456"]| {2}|the the/);
+      // One kind of quotes, and it is the one there was more of.
+      expect(clean).toContain("“proper”");
+      expect(clean).toContain("“heard a noise”");
       expect(clean.match(/butter/g)).toHaveLength(1);
       expect(clean).toContain("tom@pieclub.example");
+      // Whoever has fixed a text wants to have it.
+      await page.getByRole("button", { name: "Copy the text" }).click();
+      await expect.poll(() => copied(page)).toBe(clean);
       await settle(page, 600);
       await shoot(page, `app-home-fixed-${size}`);
 
@@ -312,6 +325,100 @@ test("a recipe is saved, run on many files, shared, deleted and brought back", a
   expect(problems).toEqual([]);
 });
 
+test("a file comes back with its name, its line breaks and its mark", async ({ page }) => {
+  const problems = watch(page);
+  await open(page, "/tools/text-cleaner/");
+  const result = page.getByRole("textbox", { name: "Clean text" });
+  await choose(page, page.getByRole("button", { name: "Open file" }), file("letter.txt", "\ufeffDear  oven,\r\n\r\n\tyours \r\nMira"));
+  await expect(result).toHaveValue("Dear oven,\n\n\tyours\nMira");
+  const cleaned = await saved(page, () => page.getByRole("button", { name: "Download" }).click());
+  expect(cleaned.name).toBe("letter-clean.txt");
+  expect(cleaned.text).toBe("\ufeffDear oven,\r\n\r\n\tyours\r\nMira");
+
+  // On to the next tool, through a reload, and it is still the same file.
+  await page.getByRole("button", { name: "Continue with…" }).click();
+  await page.getByRole("button", { name: "Case converter" }).click();
+  await page.getByRole("radio", { name: /^UPPER CASE/ }).check();
+  await kept(page);
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: "Result" })).toHaveValue("DEAR OVEN,\n\n\tYOURS\nMIRA");
+  const upper = await saved(page, () => page.getByRole("button", { name: "Download" }).click());
+  expect(upper.name).toBe("letter-upper-case.txt");
+  expect(upper.text).toBe("\ufeffDEAR OVEN,\r\n\r\n\tYOURS\r\nMIRA");
+
+  // A text that was pasted has plain line breaks and no name, also when a file lay there before.
+  await page.evaluate(() => navigator.clipboard.writeText("one\ntwo"));
+  await page.getByRole("button", { name: "Paste", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Result" })).toHaveValue("ONE\nTWO");
+  const pasted = await saved(page, () => page.getByRole("button", { name: "Download" }).click());
+  expect(pasted.name).toBe("textkit-upper-case.txt");
+  expect(pasted.text).toBe("ONE\nTWO");
+
+  // Many files at once keep all of it too, each its own.
+  await open(page, "/recipes/#ready-list");
+  await page.getByRole("button", { name: "On many files" }).click();
+  await choose(page, page.getByRole("button", { name: "Choose files" }), file("old.txt", "\ufeffpear\r\nfig\r\npear\r\n"), file("new.md", "pear\nfig\n"));
+  const all = page.getByRole("button", { name: "Save all as a ZIP" });
+  await expect(page.getByText("2 files")).toBeVisible();
+  await expect(all).toBeEnabled();
+  expect(unzip((await saved(page, () => all.click())).bytes)).toEqual({ "old.txt": "\ufefffig\r\npear\r\n", "new.md": "fig\npear\n" });
+  expect(problems).toEqual([]);
+});
+
+test("a recipe goes along in a link, and does the same for whoever opens it", async ({ page, browser }) => {
+  const problems = watch(page);
+  const messy = "pear  tree\r\nFig\n pear tree \n\nfig";
+  // Three tools, one after the other.
+  await open(page, "/tools/text-cleaner/");
+  await sheet(page, "Messy text").fill(messy.replace("\r", ""));
+  await page.getByRole("button", { name: "Continue with…" }).click();
+  await page.getByRole("button", { name: "Line tools" }).click();
+  await expect(page).toHaveURL(/line-tools/);
+  await page.getByRole("button", { name: "Continue with…" }).click();
+  await page.getByRole("button", { name: "Case converter" }).click();
+  await page.getByRole("radio", { name: /^UPPER CASE/ }).check();
+  await expect(page.getByRole("textbox", { name: "Result" })).toHaveValue("FIG\nPEAR TREE");
+  await page.getByRole("button", { name: "Save as recipe" }).click();
+  await expect(page.getByRole("dialog").getByRole("textbox", { name: "Name" })).toBeFocused();
+  await page.keyboard.type("Fruit & more");
+  await page.getByRole("button", { name: "Save the recipe" }).click();
+  await page.getByRole("button", { name: "Open recipes" }).click();
+  await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue("Fruit & more");
+  await page.getByRole("button", { name: "Copy a link to it" }).click();
+  await expect(page.getByText("Link copied. The recipe is in the link itself.")).toBeVisible();
+  const link = await copied(page);
+  // The recipe stands behind the #, so it never reaches the server. The link leads to this design.
+  expect(link).toMatch(/\/recipes\/\?look=new#r=[\w-]+$/);
+
+  // Somebody else, who has never been here.
+  const elsewhere = await browser.newContext({ viewport: sizes.desktop });
+  const guest = await elsewhere.newPage();
+  const theirs = watch(guest);
+  await open(guest, link);
+  await expect(guest.getByRole("heading", { level: 2, name: "Fruit & more" })).toBeVisible();
+  await expect(guest.getByRole("heading", { name: "3 steps" })).toBeVisible();
+  await guest.getByRole("textbox", { name: "Your text" }).fill(messy.replace("\r", ""));
+  await expect(guest.getByRole("textbox", { name: "Result" })).toHaveValue("FIG\nPEAR TREE");
+  await settle(guest);
+  await shoot(guest, "app-recipe-from-link");
+  // It is still there after a reload, and once it is kept it belongs to them.
+  await guest.reload();
+  await guest.getByRole("button", { name: "Keep this recipe" }).click();
+  await expect(guest.getByRole("textbox", { name: "Name" })).toHaveValue("Fruit & more");
+  await expect(guest).not.toHaveURL(/#r=/);
+  await kept(guest);
+  await guest.reload();
+  await expect(guest.getByRole("textbox", { name: "Name" })).toHaveValue("Fruit & more");
+  await expect(guest.getByRole("button", { name: "Fruit & more", exact: true })).toHaveCount(1);
+  // A second link in the same tab, cut off on its way.
+  await open(guest, link.slice(0, -9));
+  await expect(guest.getByRole("alert").filter({ hasText: "This link does not hold a whole recipe." })).toBeVisible();
+  await settle(guest);
+  await shoot(guest, "app-recipe-broken-link");
+  await elsewhere.close();
+  expect([...problems, ...theirs]).toEqual([]);
+});
+
 test("a recipe is written from nothing, step by step, with undo", async ({ page }) => {
   await open(page, "/recipes/");
   await page.getByRole("button", { name: "New recipe" }).click();
@@ -338,6 +445,8 @@ test("two tabs leave each other's recipes alone", async ({ page, context }) => {
   const elsewhere = watch(second);
   await open(second, "/recipes/#%");
   await expect(second.getByRole("heading", { level: 2, name: "Pasted from a PDF" })).toBeVisible();
+  // It says so, instead of passing another recipe off as the one that was asked for.
+  await expect(second.getByRole("alert").filter({ hasText: "is not in this browser" })).toBeVisible();
 
   // What one tab saves appears in the other one.
   await page.getByRole("button", { name: "Make a copy to change" }).click();
@@ -654,6 +763,133 @@ test("two texts are compared, swapped and walked through", async ({ page }) => {
   expect(text).toContain("+ two\n");
 });
 
+test("a comparison shows itself, and nothing that differs is passed over", async ({ page }) => {
+  await page.setViewportSize(sizes.desktop);
+  await open(page, "/tools/text-diff/");
+  // Several lines of it are in the window without scrolling.
+  const rows = page.getByRole("region", { name: "Differences" }).getByRole("row");
+  await expect(rows.nth(4)).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "Inline", exact: true }).click();
+  await expect(page.getByRole("columnheader", { name: "Original text" })).toHaveCount(0);
+
+  // The last line break is no line, and still it is told.
+  await sheet(page, "Original").fill("one\ntwo\n");
+  await sheet(page, "Changed").fill("one\ntwo");
+  await expect(page.getByText("Only the original ends with a line break.")).toBeVisible();
+  // Two files with the same words and different line breaks are not the same.
+  await choose(page, page.locator('[data-place="text"]').getByRole("button", { name: "Open file" }), file("mine.txt", "one\r\ntwo\r\n"));
+  await choose(page, page.locator('[data-place="other"]').getByRole("button", { name: "Open file" }), file("yours.txt", "one\ntwo\n"));
+  await expect(page.getByText("The words are the same.")).toBeVisible();
+  await expect(page.getByText("The original has the line breaks of Windows, the changed text has plain ones.")).toBeVisible();
+  await page.getByRole("button", { name: "Swap the two texts" }).click();
+  await expect(page.getByText("The changed text has the line breaks of Windows, the original has plain ones.")).toBeVisible();
+
+  // A line break between two words has a sign of its own.
+  await page.getByRole("button", { name: "Words", exact: true }).click();
+  await sheet(page, "Original").fill("one two");
+  await sheet(page, "Changed").fill("one\ntwo");
+  const added = page.locator('[data-place="result"] ins');
+  await expect(added).toHaveCount(1);
+  expect(await added.locator("i").evaluate((sign) => getComputedStyle(sign, "::before").content)).toContain("↵");
+});
+
+test("from change to change also leads to the end of a long comparison", async ({ page }) => {
+  await open(page, "/tools/text-diff/");
+  const lines = Array.from({ length: 6000 }, (_, index) => `Line ${index + 1}`);
+  await paste(sheet(page, "Original"), lines.join("\n"));
+  await paste(sheet(page, "Changed"), lines.with(9, "Line ten").with(5499, "Line fifty-five hundred").join("\n"));
+  await expect(page.getByText("2 lines added")).toBeVisible();
+  const next = page.getByRole("button", { name: "Next change" });
+  await next.click();
+  await expect(page.getByText("1 of 2", { exact: true })).toBeVisible();
+  await next.click();
+  await expect(page.getByText("2 of 2", { exact: true })).toBeVisible();
+  const far = page.getByRole("row").filter({ hasText: "Line fifty-five hundred" });
+  await expect(far).toBeInViewport();
+  await expect(far).toBeFocused();
+  await page.getByRole("button", { name: "Show what comes before" }).click();
+  await expect(page.getByRole("row").filter({ hasText: /Line 4500(?!\d)/ }).first()).toBeAttached();
+});
+
+test("a tool opens with what the front page says about the text", async ({ page }) => {
+  const problems = watch(page);
+  const text = "Tea and pie. Pie for all, and a pie tin.\nWrite to mira@pie.example or tom@pie.example.";
+  const index = page.getByRole("region", { name: "Every tool, tried on this text" });
+  const begin = async () => {
+    await open(page, "/");
+    await sheet(page).fill(text);
+  };
+  await begin();
+  const row = index.getByRole("link", { name: /^Find & replace/ });
+  // Three times in the sentences and once in each address, as the tool finds it too.
+  await expect(row).toContainText("“pie” comes up 5 times");
+  await row.click();
+  await expect(page.getByRole("textbox", { name: "Find", exact: true })).toHaveValue("pie");
+  await expect(page.locator('[data-place="result"]').getByText("5 matches replaced")).toBeVisible();
+
+  await begin();
+  await expect(index.getByRole("link", { name: /^Extractors/ })).toContainText("mira@pie.example and 1 more");
+  await index.getByRole("link", { name: /^Extractors/ }).click();
+  await expect(page.getByRole("textbox", { name: "Found" })).toHaveValue("mira@pie.example\ntom@pie.example");
+
+  await begin();
+  await index.getByRole("link", { name: /^Generators/ }).click();
+  await expect(page.getByRole("textbox", { name: "Slugs" })).toHaveValue(/^tea-and-pie-pie-for-all/);
+  expect(problems).toEqual([]);
+});
+
+test("a small screen says what a tool has found right beside the text", async ({ page }) => {
+  const sample = "a sample, paste your own over it";
+  // On a phone the result is behind another tab.
+  await page.setViewportSize(sizes.phone);
+  const missing: string[] = [];
+  for (const slug of toolSlugs.filter((one) => one !== "text-generator")) {
+    await open(page, `/tools/${slug}/`);
+    await settle(page);
+    const said = page.locator('[data-place="text"] > header p').filter({ visible: true }).filter({ hasNotText: sample });
+    if (!(await said.count())) missing.push(slug);
+    else await expect(said.last()).toBeInViewport({ ratio: 1 });
+    if (slug === "find-replace") await expect(said).toHaveText(/^\d+ match(es)? replaced$/);
+  }
+  expect(missing).toEqual([]);
+  // On a tablet the three views leave little room above the result.
+  await page.setViewportSize(sizes.tablet);
+  await open(page, "/tools/find-replace/");
+  await expect(page.locator('[data-place="result"] > header').getByText(/^\d+ match(es)? replaced$/)).toBeInViewport({ ratio: 1 });
+});
+
+test("sheets that lie side by side begin and end on one line, also with long words", async ({ page }) => {
+  test.setTimeout(120_000);
+  const crooked: string[] = [];
+  for (const slug of toolSlugs) {
+    for (const [name, size] of Object.entries({ desktop: sizes.desktop, laptop: { width: 1180, height: 800 }, tablet: sizes.tablet })) {
+      await page.setViewportSize(size);
+      await open(page, `/tools/${slug}/`);
+      await settle(page);
+      for (const words of ["own", "long"]) {
+        if (words === "long") {
+          await stretch(page);
+          await page.setViewportSize({ ...size, width: size.width - 1 });
+          await page.waitForTimeout(150);
+        }
+        const found = await page.evaluate(() => {
+          const slots = [...document.querySelectorAll("[data-bench] [data-place] > div:not([data-natural])")].filter((one) => one.querySelector("[data-sheet]")).map((one) => one.getBoundingClientRect());
+          return slots.flatMap((a, index) =>
+            slots
+              .slice(index + 1)
+              // Side by side, not one above the other.
+              .filter((b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) <= 0 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 40)
+              .filter((b) => Math.abs(a.top - b.top) > 1 || Math.abs(a.bottom - b.bottom) > 1)
+              .map((b) => `${a.top}–${a.bottom} beside ${b.top}–${b.bottom}`),
+          );
+        });
+        crooked.push(...found.map((one) => `${slug} ${name}, ${words} words: ${one}`));
+      }
+    }
+  }
+  expect(crooked).toEqual([]);
+});
+
 test("the counter, the readability checker and the generators answer", async ({ page }) => {
   await open(page, "/tools/word-counter/");
   await sheet(page).fill("Pie is good. Pie is very good, said the family 👨‍👩‍👧.");
@@ -688,8 +924,19 @@ test("wrong files, broken patterns and empty sheets explain themselves", async (
 
   await open(page, "/tools/find-replace/");
   await page.getByRole("checkbox", { name: "Regular expression" }).check();
-  await page.getByRole("textbox", { name: "Find (regular expression)" }).fill("(");
-  await expect(page.getByText(/Pattern error/)).toBeVisible();
+  const pattern = page.getByRole("textbox", { name: "Find (regular expression)" });
+  // In words that help, and not in those of the browser.
+  for (const [wrong, words] of [
+    ["(", "A ( is never closed."],
+    ["pie)", "A ) was never opened."],
+    ["[a-", "A [ is never closed."],
+    ["[z-a]", "A range in [ ] runs backwards."],
+    ["*", "Nothing stands in front of * + ? or {2} to be repeated."],
+    ["a{5,2}", "The first number has to be the smaller one"],
+  ]) {
+    await pattern.fill(wrong);
+    await expect(page.getByText(words)).toBeVisible();
+  }
   await settle(page);
   await shoot(page, "app-pattern-error");
 });
@@ -757,8 +1004,16 @@ test("a long text full of marks stays quick to work in", async ({ page }) => {
     await expect(field).toHaveValue(long);
     await expect.poll(() => page.locator("[data-kinds]").count()).toBeGreaterThan(marks);
     await settle(page);
+    // The marks of all other paragraphs stay the same pieces of the page.
+    await page.evaluate(() => document.querySelectorAll("[data-kinds]").forEach((mark) => Object.assign(mark, { old: true })));
     const typed = await timed(page, `${address} six letters typed`, () => page.keyboard.type("Thanks"));
     await expect(field).toHaveValue(`${long}Thanks`);
+    await settle(page);
+    const stayed = await page.evaluate(() => {
+      const all = [...document.querySelectorAll("[data-kinds]")];
+      return all.filter((mark) => "old" in mark).length / all.length;
+    });
+    expect(stayed).toBeGreaterThan(0.95);
     expect(pasted).toBeLessThan(8000);
     expect(typed).toBeLessThan(6000);
   }
@@ -800,7 +1055,7 @@ test("the cleaner marks what every fix touches", async ({ page }) => {
   // With a text of one's own the marks follow the typing, and go with the switch.
   await sheet(page, "Messy text").fill("Pie  and 🎉");
   await expect(marks.filter({ hasText: /^ {2}$/ })).toHaveCount(1);
-  await page.getByRole("checkbox", { name: "Collapse repeated spaces and tabs" }).uncheck();
+  await page.getByRole("checkbox", { name: "Make double spaces single" }).uncheck();
   await expect(marks.filter({ hasText: /^ {2}$/ })).toHaveCount(0);
   await expect(marks).toHaveText(["🎉"]);
 });
@@ -892,6 +1147,13 @@ test("an address that does not exist suggests the right tool", async ({ page }) 
   await expect(page.getByRole("link", { name: "Line tools" })).toBeVisible();
   await settle(page);
   await shoot(page, "app-not-found");
+
+  // An address with a broken sign in it. No server of files knows what to do with one, so the page is handed over here.
+  const problems = watch(page);
+  await page.route(/%E0%A4%A/, (route) => route.fulfill({ path: "out/404.html", contentType: "text/html" }));
+  await page.goto("/word-counter-%E0%A4%A/", { waitUntil: "load" });
+  await expect(page.getByRole("link", { name: "Word and character counter" })).toBeVisible();
+  expect(problems.filter((one) => one.startsWith("error"))).toEqual([]);
 });
 
 for (const slug of toolSlugs) {

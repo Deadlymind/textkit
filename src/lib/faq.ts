@@ -30,7 +30,7 @@ export const faqGroups: { title: string; questions: Question[] }[] = [
       },
       {
         q: "Which file types can I open?",
-        a: "Any plain-text file: .txt, .md, .csv, .json, .log, .html, .xml, source code and similar. Drop it anywhere on the page or use “Open file”. Files from older programs, written in a Windows encoding or in UTF-16, are recognised and converted. Word documents, PDFs and other binary formats are not text files; copy their text and paste it instead.",
+        a: "Any plain-text file: .txt, .md, .csv, .json, .log, .html, .xml, source code and similar. Drop it anywhere on the page or use “Open file”. Files from older programs, written in a Windows encoding or in UTF-16, are recognised and converted. Word documents, PDFs and other binary formats are not text files; copy their text and paste it instead. What you download is in UTF-8, with the line breaks that the file came with.",
       },
     ],
   },
@@ -43,7 +43,7 @@ export const faqGroups: { title: string; questions: Question[] }[] = [
       },
       {
         q: "What is a recipe?",
-        a: "A chain of steps with a name. Choose “Save as recipe” above the sheets, and the same steps can be run on the next text, or on many files at once, which come back as a ZIP. A recipe can be saved as a small file and given to somebody else, who adds it on their own recipes page.",
+        a: "A chain of steps with a name. Choose “Save as recipe” above the sheets, and the same steps can be run on the next text, or on many files at once, which come back as a ZIP. To share a recipe, copy a link to it or save it as a small file. Both hold the steps, never your text.",
       },
       {
         q: "Which regular expression syntax does find and replace use?",
@@ -51,11 +51,11 @@ export const faqGroups: { title: string; questions: Question[] }[] = [
       },
       {
         q: "What do the marks in a comparison mean?",
-        a: "Struck out on red is text that exists only in the original. Highlighted is text that exists only in the changed version. When you compare by lines, only the words that differ are marked inside a line that was edited. “Hide unchanged text” keeps three lines of context around each change.",
+        a: "Struck out on red is text that exists only in the original. Highlighted is text that exists only in the changed version. When you compare by lines, only the words that differ are marked inside a line that was edited. When you compare by words or characters, the sign ↵ stands for a line break that was added or removed. “Hide unchanged text” keeps three lines of context around each change.",
       },
       {
         q: "What does “fix hard-wrapped text” do?",
-        a: "Text copied from emails, PDFs and terminals often has a line break at the end of every line. This option joins the lines inside each paragraph back together, while keeping blank lines between paragraphs, list items and indented blocks on their own lines.",
+        a: "Text copied from emails, PDFs and terminals often has a line break at the end of every line. This option joins two lines when the next word had no room on the first one. Blank lines, list items and indented blocks stay as they are, and so do short lines, such as those of an address or a poem.",
       },
       {
         q: "Why does it warn about a letter from another alphabet?",
@@ -76,7 +76,7 @@ export const faqGroups: { title: string; questions: Question[] }[] = [
       },
       {
         q: "How are words, sentences and paragraphs counted?",
-        a: "A word is a run of letters or digits; contractions (don't), hyphenated words (well-known) and numbers like 1,000 count as one. Chinese and Japanese characters each count as a word. A sentence ends with a full stop, question mark, exclamation mark or line break, and common abbreviations such as “Dr.” and “e.g.” do not end one. Every non-empty line is a paragraph.",
+        a: "A word is a run of letters or digits; contractions (don't), hyphenated words (well-known), numbers like 1,000 and web addresses count as one. Chinese and Japanese characters each count as a word. A sentence ends with a full stop, question mark, exclamation mark or line break. Common abbreviations such as “Dr.” and “e.g.” do not end one, and neither does a line that was cut at a fixed width. Every non-empty line is a paragraph.",
       },
       {
         q: "How far can I trust the readability score?",

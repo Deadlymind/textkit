@@ -4,7 +4,7 @@ import { useCallback } from "react";
 import { useDesk } from "@/components/desk/desk";
 import { Choice } from "@/components/ui/fields";
 import { t } from "@/i18n";
-import { StepBench, useStepBench } from "./step-bench";
+import { Glimpse, StepBench, useStepBench } from "./step-bench";
 import { useAddress } from "./use-address";
 
 const modes = ["reverse", "repeat", "truncate", "wrap"] as const;
@@ -34,6 +34,7 @@ export function Transforms() {
       about={mode}
       views={["plain"]}
       evenResult={mode === "wrap"}
+      answer={mode === "wrap" ? null : <Glimpse text={bench.result?.output ?? ""} />}
       lead={<Choice label={t("Do this")} value={mode} options={modes.map((value) => ({ value, label: t(names[value]) }))} onChange={apply} columns={2} />}
     />
   );

@@ -54,6 +54,42 @@ describe("title case", () => {
   });
 });
 
+describe("the language of the text", () => {
+  it("counts, not the one of the page", () => {
+    expect(convertCase("istanbul ılık", "upper", "en")).toBe("İSTANBUL ILIK");
+    expect(convertCase("it is fine here", "upper", "tr")).toBe("IT IS FINE HERE");
+    expect(convertCase("IT IS FINE HERE", "lower", "tr")).toBe("it is fine here");
+  });
+
+  it("knows the Dutch ij, the Greek accents and the final sigma", () => {
+    expect(convertCase("ijsselmeer en ijs", "capitalize", "nl")).toBe("IJsselmeer En IJs");
+    expect(convertCase("ώρα καλή", "upper")).toBe("ΩΡΑ ΚΑΛΗ");
+    expect(convertCase("ΣΟΦΟΣ ΟΔΥΣΣΕΥΣ", "lower")).toBe("σοφος οδυσσευς");
+    expect(convertCase("ΣΟΦΟΣ ΟΔΥΣΣΕΥΣ", "inverse")).toBe("σοφος οδυσσευς");
+  });
+
+  it("turns a German ß around and back again", () => {
+    expect(convertCase("Straße", "upper")).toBe("STRASSE");
+    expect(convertCase("Straße", "inverse")).toBe("sTRAẞE");
+    expect(convertCase("sTRAẞE", "inverse")).toBe("Straße");
+  });
+});
+
+describe("what keeps its own letters", () => {
+  it("are names, links and addresses", () => {
+    expect(convertCase("new iPhone from YouTube", "capitalize")).toBe("New iPhone From YouTube");
+    expect(convertCase("mail mira@pieclub.example or see https://pieclub.example/Menu", "title")).toBe("Mail mira@pieclub.example or See https://pieclub.example/Menu");
+    expect(convertCase("open `read_me` in the menu", "title")).toBe("Open `read_me` in the Menu");
+  });
+
+  it("are the names in a sentence, and the nouns of a German one", () => {
+    expect(convertCase("we met at 5 p.m. and ate pie with Mira. tom was late.", "sentence")).toBe("We met at 5 p.m. and ate pie with Mira. Tom was late.");
+    expect(convertCase("das Haus der Familie ist groß. der Garten auch.", "sentence")).toBe("Das Haus der Familie ist groß. Der Garten auch.");
+    expect(convertCase("The Quick Brown Fox Jumps", "sentence")).toBe("The quick brown fox jumps");
+    expect(convertCase("1. first\n2. second", "sentence")).toBe("1. First\n2. Second");
+  });
+});
+
 describe("languages", () => {
   it("gives a Turkish i its dot", () => {
     expect(convertCase("istanbul ılık", "upper", "tr")).toBe("İSTANBUL ILIK");

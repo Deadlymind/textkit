@@ -1,7 +1,7 @@
-import { countWords, getWords } from "./count";
 import { guessLanguage } from "./language";
 import { countGraphemes } from "./segment";
 import { eachSentence, type Span } from "./sentences";
+import { bareWord, countWords, eachWord } from "./words";
 
 export interface Sentence extends Span {
   /** Words; in Chinese and Japanese, characters. */
@@ -99,8 +99,14 @@ export function readability(text: string): ReadabilityResult {
   const sorted = lengths.slice().sort((a, b) => a - b);
   const middle = sorted.length >> 1;
   const median = sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
-  const list = getWords(text);
-  const gapless = list.filter((word) => /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]$/u.test(word)).length > list.length * 0.3;
+  // A link is one word to count, but nobody spells it out while reading.
+  const list: string[] = [];
+  let signs = 0;
+  eachWord(text, (from, to, kind) => {
+    if (kind === "sign") signs += 1;
+    if (kind !== "address") list.push(bareWord(text.slice(from, to)));
+  });
+  const gapless = signs > list.length * 0.3;
   const long = gapless ? 0 : list.filter((word) => word.length > 6 && countGraphemes(word) > 6).length;
   const average = words / total;
   const longWords = list.length ? (long / list.length) * 100 : 0;
@@ -108,7 +114,7 @@ export function readability(text: string): ReadabilityResult {
   let ease: ReadingEase | null = null;
   const language = guessLanguage(text);
   const formula = language ? FORMULAS[language] : undefined;
-  if (language && formula && words >= 20) {
+  if (language && formula && list.length >= 20) {
     let syllables = 0;
     for (const word of list) syllables += countSyllables(word, language);
     const score = formula.base - formula.perWord * average - formula.perSyllable * (syllables / list.length);
