@@ -4,6 +4,10 @@
 
 A free set of online text tools that runs entirely in the browser: count, convert, sort, replace, compare, clean, generate, extract and transform text. There is no backend, database, authentication, analytics or paid API. Text is processed on the user's device and never uploaded.
 
+## Two designs
+
+Two designs of this app live at the same address: the classic one, which visitors see first, and the new one. The button in the header changes between them, and a cookie remembers the choice. This branch holds the classic design; the new one is in the branch [`new-design`](https://github.com/Deadlymind/textkit/tree/new-design). `.github/workflows/publish.yml` builds both and publishes them together, and `src/design/` explains how the change works.
+
 ## Features
 
 Nine tools, each on its own page with its own URL, title and description, plus a searchable index at `/tools/`.
