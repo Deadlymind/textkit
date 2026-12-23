@@ -100,7 +100,7 @@ export function Actions({ slug, output, file, form, about, onContinue }: {
         )}
       </Menu>
       {/* Where there is little room only the icon of this button shows. */}
-      <span ref={last} className={s.sendBox} title={why ?? k("Send to…")}>
+      <span ref={last} className={s.sendBox} data-user-content="" title={why ?? k("Send to…")}>
         <SendMenu like={{ name: file, type: "text/plain" }} make={() => [new File([blob()], file, { type: "text/plain" })]} className={s.send} disabled={empty} />
       </span>
     </>
