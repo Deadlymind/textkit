@@ -33,6 +33,10 @@ The front page finds doubled lines and words, double spaces, mixed quotes, hidde
 
 The app is a folder of static files. There is no server that could receive a text, no account and no analytics. The only cookie remembers which of the two designs somebody has chosen. The text in progress, the recipes and the favourites are kept in the IndexedDB of the browser so that a reload loses nothing. With different texts in two tabs the later one comes back and the other one is offered. The privacy page lists what is kept at the moment and clears it with one button.
 
+## Two designs
+
+Two designs of this app live at the same address: the classic one, which visitors see first, and this new one. The button in the header changes between them, and a cookie remembers the choice. The branch `new-design` holds the finished state of the new design, [`main`](https://github.com/Deadlymind/textkit/tree/main) the classic one. `.github/workflows/publish.yml` on `main` builds both and publishes them together, and `src/design/` explains how the change works. The classic design keeps its text until the tab is closed. In that tab this one shows it too, without changing it, and stores it only once somebody works on it here.
+
 ## How it is built
 
 Next.js (App Router, static export), React and TypeScript, with plain CSS modules and no component library. The type is Epilogue.

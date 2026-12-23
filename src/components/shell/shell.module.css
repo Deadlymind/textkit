@@ -5,6 +5,13 @@
   min-height: 4.75rem;
   padding-block: 0.6rem;
 }
+/* Outside English long words may break anywhere. Up here the names stay whole. */
+.brand,
+.nav,
+.nav a,
+.right {
+  flex: none;
+}
 .brand {
   display: inline-flex;
   align-items: center;
@@ -57,7 +64,17 @@
   margin-inline-start: auto;
 }
 .palette {
+  min-height: 2.5rem;
   margin-inline-end: 0.6rem;
+}
+/* Where the names of the pages are long, the search button gives them its room and keeps its words for screen readers. */
+.header[data-long] .palette > svg + span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 button.iconButton {
   width: 2.75rem;
@@ -123,6 +140,15 @@ div.themeMenu {
 @media (max-width: 1240px) {
   .palette {
     display: none;
+  }
+}
+@media (max-width: 1160px) {
+  .header[data-long] .nav,
+  .header[data-long] .right > :global(.ld-lang.ld-design) {
+    display: none;
+  }
+  .header[data-long] .pages {
+    display: block;
   }
 }
 @media (max-width: 860px) {

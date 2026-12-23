@@ -37,7 +37,7 @@ function report(result: ReadabilityResult, text: string, long: number): string {
   const rows = [
     statistic("Sentences", result.total),
     statistic("Words per sentence", number(result.average, 1)),
-    statistic("Middle sentence", number(result.median)),
+    statistic("Typical sentence", number(result.median)),
     statistic("Longest sentence", number(result.longest)),
     statistic("Words over six letters", percent(result.longWords, 0)),
   ];
@@ -166,7 +166,7 @@ export function Readability() {
                   <dd>{number(result.average, 1)}</dd>
                 </div>
                 <div>
-                  <dt>{t("Middle sentence")}</dt>
+                  <dt>{t("Typical sentence")}</dt>
                   <dd>{number(result.median)}</dd>
                 </div>
                 <div>
@@ -179,7 +179,7 @@ export function Readability() {
                 </div>
               </dl>
               {result.lix !== null ? <Scale name={t("LIX")} value={number(result.lix)} level={lixLevel(result.lix)} names={company} /> : null}
-              {result.ease ? <Scale name={t("Reading ease")} value={number(result.ease.score)} level={easeLevel(result.ease.score)} names={levels} note={t("Flesch's formula in its version for {language}, recognised from the text.", { language: t(languageNames[result.ease.language]) })} /> : null}
+              {result.ease ? <Scale name={t("Reading ease")} value={number(result.ease.score)} level={easeLevel(result.ease.score)} names={levels} note={t("Flesch's formula, version: {language}. The language is recognised from the text.", { language: t(languageNames[result.ease.language]) })} /> : null}
             </div>
           ),
         }}

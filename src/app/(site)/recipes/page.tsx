@@ -5,7 +5,7 @@ import s from "./recipes.module.css";
 
 const title = "Text Recipes: One Set of Steps for Many Files";
 const description =
-  "Keep the steps you take on one text as a recipe: clean up, sort, replace, extract, change case. Run it on a new text or on hundreds of files at once, get them back as a ZIP, and share the recipe as a file.";
+  "Keep the steps you take on one text as a recipe: clean up, sort, replace, extract, change case. Run it on a new text or on hundreds of files at once, get them back as a ZIP, and share the recipe as a link or a file.";
 
 export const metadata: Metadata = {
   title,

@@ -87,8 +87,19 @@ export function Diff() {
     }, 0);
   };
 
-  const unit = (n: number) =>
-    mode === "line" ? plural(n, "{count} line", "{count} lines") : mode === "word" ? plural(n, "{count} word", "{count} words") : plural(n, "{count} character", "{count} characters");
+  // Whole sentences: in many languages "added" changes with what was added.
+  const added = (n: number) =>
+    mode === "line"
+      ? plural(n, "{count} line added", "{count} lines added")
+      : mode === "word"
+        ? plural(n, "{count} word added", "{count} words added")
+        : plural(n, "{count} character added", "{count} characters added");
+  const removed = (n: number) =>
+    mode === "line"
+      ? plural(n, "{count} line removed", "{count} lines removed")
+      : mode === "word"
+        ? plural(n, "{count} word removed", "{count} words removed")
+        : plural(n, "{count} character removed", "{count} characters removed");
   // Two files can differ in what no line shows. Of a text that was pasted nobody knows how its lines ended.
   const ends = !stepped && state.name !== null && state.otherFile && left.includes("\n") && right.includes("\n") && Boolean(state.crlf) !== Boolean(state.otherFile.crlf);
   const unseen: string[] = [];
@@ -162,7 +173,7 @@ export function Diff() {
             t("Working…")
           ) : result && !empty && !result.identical ? (
             <>
-              <span className={s.added}>{t("{what} added", { what: unit(result.stats.added) })}</span>, <span className={s.gone}>{t("{what} removed", { what: unit(result.stats.removed) })}</span>,{" "}
+              <span className={s.added}>{added(result.stats.added)}</span>, <span className={s.gone}>{removed(result.stats.removed)}</span>,{" "}
               {result.others ? `${plural(result.others, "{count} change to punctuation or spaces", "{count} changes to punctuation or spaces")}, ` : null}
               {t("{percent} alike", { percent: percent(result.stats.similarity, result.stats.similarity === 100 ? 0 : 1) })}
             </>
@@ -183,7 +194,7 @@ export function Diff() {
                 <div className={s.jump} role="group" aria-label={t("Changes")}>
                   {stop ? <span aria-live="polite">{t("{n} of {total}", { n: number(stop.at + 1), total: number(starts.length) })}</span> : null}
                   <Button kind="quiet" icon={ArrowUp} bare onClick={() => jump(-1)}>
-                    {t("Change before")}
+                    {t("Previous change")}
                   </Button>
                   <Button kind="quiet" icon={ArrowDown} bare onClick={() => jump(1)}>
                     {t("Next change")}
