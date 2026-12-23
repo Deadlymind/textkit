@@ -125,6 +125,6 @@
   }
   .bar .trying strong {
     overflow-wrap: anywhere;
-    hyphens: auto;
+    hyphens: manual;
   }
 }

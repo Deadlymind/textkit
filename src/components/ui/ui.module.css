@@ -206,7 +206,7 @@
   line-height: 1.2;
   text-align: center;
   /* A single long word breaks rather than sticking out. */
-  hyphens: auto;
+  hyphens: manual;
   overflow-wrap: anywhere;
   cursor: pointer;
   transition:
