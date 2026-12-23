@@ -1,6 +1,6 @@
 /** Code inside a text: blocks between ``` or ~~~ and `short pieces`. Their gaps, quotes and line breaks mean something. */
 
-const FENCED = /^ {0,3}(([`~])\2{2,})[^\n]*\n(?:[\s\S]*?\n)?? {0,3}\1\2*[ \t]*$/gm;
+const FENCED = /^ {0,3}(([`~])\2{2,})(?!\2)(?:(?<=~)[^\n]*|[^`\n]*)\n(?:[\s\S]*?\n)?? {0,3}\1\2*[ \t]*$/gm;
 /** Not in "it`s a dog`s life", where somebody types the mark for an apostrophe. */
 const PIECE = /(?<![\p{L}\p{N}`])(`{1,2})(?!`)[^\n]{0,2000}?[^`\n]\1(?![\p{L}\p{N}`])/gu;
 

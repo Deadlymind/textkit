@@ -56,9 +56,30 @@ const TAG =
   /<(\/?)([a-z][a-z0-9:-]*)((?:\s(?:[^<>"']|"[^"]{0,4000}"|'[^']{0,4000}')*)?)(\/?)>|<(\/?)([a-z][a-z0-9:-]*)((?:\s[^<>]*)?)(\/?)>|<!doctype[^>]*>/gi;
 const ATTRIBUTE = /([^\s=>"'/]+)(\s*=\s*(?:"[^"]*"?|'[^']*'?|[^\s>]+))?/g;
 
-const COMMENT = /<!--[\s\S]*?-->/g;
-/** What stands inside these is not for readers either. */
-const UNREAD = /<(script|style|noscript|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+/**
+ * Comments, and what stands inside scripts, styles and templates: none of it is for readers. Found
+ * step by step, because a pattern would search up to the end of the text from every start that has no end.
+ */
+function unreadParts(html: string): (Span & { comment: boolean })[] {
+  const parts: (Span & { comment: boolean })[] = [];
+  if (!html.includes("<")) return parts;
+  const opener = /<!--|<(script|style|noscript|template)(?=[\s/>])/gi;
+  /** What is never closed any more. */
+  const open = new Set<string>();
+  for (let start = opener.exec(html); start; start = opener.exec(html)) {
+    const name = start[1]?.toLowerCase() ?? "--";
+    if (open.has(name)) continue;
+    const inside = name === "--" ? opener.lastIndex : html.indexOf(">", opener.lastIndex) + 1;
+    if (!inside) break;
+    const closer = name === "--" ? /-->/g : new RegExp(`</${name}\\s*>`, "gi");
+    closer.lastIndex = inside;
+    if (closer.exec(html)) {
+      parts.push({ from: start.index, to: closer.lastIndex, comment: name === "--" });
+      opener.lastIndex = closer.lastIndex;
+    } else open.add(name);
+  }
+  return parts;
+}
 
 /** The names of the tags that are opened and closed in a text. */
 export interface Pairs {
@@ -123,7 +144,7 @@ export function findTags(text: string, limit = Infinity): Span[] {
 export function findMarkup(text: string, limit = Infinity): Span[] {
   const seen = maskCode(text);
   const entities = locate(seen, ENTITY, limit).filter(({ from, to }) => decodeEntities(text.slice(from, to)) !== text.slice(from, to));
-  return [...locate(seen, COMMENT, limit), ...locate(seen, UNREAD, limit), ...findTags(text, limit), ...entities].sort((a, b) => a.from - b.from).slice(0, limit);
+  return [...unreadParts(seen).map(({ from, to }) => ({ from, to })), ...findTags(text, limit), ...entities].sort((a, b) => a.from - b.from).slice(0, limit);
 }
 
 /**
@@ -133,10 +154,9 @@ export function findMarkup(text: string, limit = Infinity): Span[] {
 export function stripHtml(html: string, pairs?: Pairs): { text: string; tags: number } {
   let tags = 0;
   const text = aroundCode(html, (whole) => {
-    const source = whole.replace(COMMENT, "").replace(UNREAD, () => {
-      tags += 1;
-      return "";
-    });
+    const unread = unreadParts(whole);
+    tags += unread.filter(({ comment }) => !comment).length;
+    const source = [0, ...unread.map(({ to }) => to)].map((from, index) => whole.slice(from, unread[index]?.from)).join("");
     const page = /^\s*<[!a-z]/i.test(source);
     const done: string[] = [];
     let line = "";

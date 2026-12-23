@@ -31,6 +31,14 @@ describe("stripHtml", () => {
     expect(stripHtml("a<script>alert('<b>')</script>b<style>p{color:red}</style>c<!-- note -->d").text).toBe("abcd");
   });
 
+  it("leaves what is never closed, and does not look for its end again and again", () => {
+    expect(stripHtml("a <!-- b").text).toBe("a <!-- b");
+    expect(stripHtml("<!-- <script> -->a<script>x = '<!--'</script >b<STYLE>i</style>c")).toEqual({ text: "abc", tags: 2 });
+    const started = performance.now();
+    for (const piece of ["<!--", "<script ", "<style>"]) stripHtml(piece.repeat(50_000));
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
   it("leaves comparisons alone", () => {
     expect(stripHtml("if a < b and c > d").text).toBe("if a < b and c > d");
   });
@@ -268,6 +276,13 @@ describe("cleanText", () => {
     expect(run("Pie\t\t3\nTea\t2\t1", { collapseSpaces: true, trimLines: true })).toBe("Pie\t\t3\nTea\t2\t1");
     const table = "Item        Price\n-----------------\nRent          800\nFood           95\nSome text  here";
     expect(run(table, { collapseSpaces: true })).toBe(table.replace("text  here", "text here"));
+  });
+
+  it("tells a block of code from a line with a piece of code, also behind endless marks", () => {
+    expect(run("```a``` is  short\n```js\nb  c\n```\nd  e", { collapseSpaces: true })).toBe("```a``` is short\n```js\nb  c\n```\nd e");
+    const started = performance.now();
+    expect(run("`".repeat(200_000), { collapseSpaces: true })).toHaveLength(200_000);
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 
   it("keeps lists in lists and code, with the usual options", () => {
