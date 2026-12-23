@@ -50,7 +50,7 @@ describe("what a clean-up touches", () => {
     expect(words(html, cleaning(html, { stripHtml: true }))).toEqual([["<p>", "&nbsp;", "&amp;", "</p>", "<!-- old -->", "<script>x<1</script>", "<script>", "</script>"]]);
   });
   it("marks the line breaks that are joined, seen without the tags", () => {
-    const html = "<p>One\ntwo</p>\n<p>Three\n- item\n<b>x</b>\n</div>";
+    const html = "<p>One of the\ntwo pies</p>\n<p>Three\n- crumbs of the\n<b>third</b>\n</div>";
     const marked = (options: Partial<CleanOptions>) => cleaning(html, options).find(({ kind }) => kind === "hardWraps")?.places.map(({ from }) => html.slice(0, from).split("\n").length);
     expect(marked({ lineBreaks: "unwrap", stripHtml: true })).toEqual([1, 4]);
     expect(marked({ lineBreaks: "unwrap" })).toEqual([1, 2, 4, 5]);

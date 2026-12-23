@@ -90,6 +90,25 @@ describe("what keeps its own letters", () => {
   });
 });
 
+describe("what sentence case leaves as it is", () => {
+  it.each([
+    ["words of other scripts", "HTML と CSS を Web Worker で使う。Ctrl+V で貼り付け。"],
+    ["Latin names in a Japanese line", "標準の入力 API、Clipboard API、File API で読み込みます。"],
+    ["what follows an address", "Priya.Nair@example.com has the list. http:// is old, and so is www. in front of a name."],
+    ["who said it, behind a dash", "«Правда?» — спросила она."],
+    ["a greeting and a signature beside sentences", "Dear Tom,\nNobody knows who had the last piece of the pie.\nMira Oven"],
+    ["tags and entities", "<p>The pie is gone.</p>\n<ul><li>Forks&nbsp;and plates</li></ul>"],
+  ])("%s", (_, text) => {
+    expect(convertCase(text, "sentence")).toBe(text);
+  });
+
+  it("changes the words around them", () => {
+    expect(convertCase("<p>the pie is gone.</p> <b>who</b> had it?", "sentence")).toBe("<p>The pie is gone.</p> <b>Who</b> had it?");
+    expect(convertCase("<b>a short story</b>", "title")).toBe("<b>A Short Story</b>");
+    expect(convertCase("The Oven That Would Not Close\nA Short History Of The Fork", "sentence")).toBe("The oven that would not close\nA short history of the fork");
+  });
+});
+
 describe("languages", () => {
   it("gives a Turkish i its dot", () => {
     expect(convertCase("istanbul ılık", "upper", "tr")).toBe("İSTANBUL ILIK");

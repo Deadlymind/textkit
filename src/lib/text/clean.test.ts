@@ -45,7 +45,7 @@ describe("stripHtml", () => {
     expect(stripHtml("Jane <jane@pie.example> <https://pie.example>").text).toBe("Jane <jane@pie.example> <https://pie.example>");
   });
 
-  it.each(["Dear <name>, your <title> is ready", "List<String> a = new List<>()", "if a<b and c>d then", "Use <b> for bold and <i> for italics", "x <y> z", "Promise<void>"])("takes %s for what it is: a text", (text) => {
+  it.each(["Dear <name>, your <title> is ready", "List<String> a = new List<>()", "if a<b and c>d then", "Use <b> for bold and <i> for italics", "x <y> z", "Promise<void>", "Get each line wrapped in <p> tags, ready to paste.", "A “<li>” belongs into a list."])("takes %s for what it is: a text", (text) => {
     expect(findTags(text)).toEqual([]);
     expect(stripHtml(text)).toEqual({ text, tags: 0 });
   });
@@ -56,6 +56,8 @@ describe("stripHtml", () => {
     ["<input disabled>text", "text"],
     ["<note><to>Tove</to></note>", "Tove"],
     ["one<br>two<hr/>three", "one\ntwo\nthree"],
+    ["Milk and <br> eggs", "Milk and \n eggs"],
+    ["One.<p>Two.", "One.\nTwo."],
     ['<o:p x="1">a</o:p>', "a"],
   ])("takes the tags out of %s", (html, text) => {
     expect(stripHtml(html).text).toBe(text);
@@ -162,7 +164,7 @@ describe("unwrapLines", () => {
 
   it("closes the gap in a word split by a hyphen", () => {
     expect(unwrapLines("a well-\nknown fact").text).toBe("a well-known fact");
-    expect(unwrapLines("Vor-\nund Nachteile hat das").text).toBe("Vor- und Nachteile hat das");
+    expect(unwrapLines("Das hat Vor-\nund Nachteile.").text).toBe("Das hat Vor- und Nachteile.");
     expect(unwrapLines("an up-\nto-date list").text).toBe("an up-to-date list");
   });
 
@@ -178,7 +180,71 @@ describe("unwrapLines", () => {
     const letter = "Thank you for the pie, which we have eaten with great\npleasure and without a fork.\n\nKind regards\nMira Stone\n12 Oven Street\nPietown";
     expect(unwrapLines(letter).text).toBe(letter.replace("great\npleasure", "great pleasure"));
     const poem = "Two roads there were, and one was mine,\nThe other one was yours,\nWe ate a pie\nAnd wondered why\nThe rain came through the doors.";
-    expect(unwrapLines(poem).text.split("\n").length).toBeGreaterThan(2);
+    expect(unwrapLines(poem).text).toBe(poem);
+  });
+
+  it.each([
+    ["an address", "Kind regards\nMira Oven\nPie Street 3\n12345 Town"],
+    ["a German address", "Mira Ofen\nTortenweg 3\n12345 Kuchenstadt\nDeutschland"],
+    ["names", "Anna Schmidt\nBert Brezel\nClara Kuchen\nDieter Ofen"],
+    ["a shopping list", "butter\nflour\nrhubarb, if anybody is selling\na fire blanket"],
+    ["a list with capitals", "Things to bring:\nforks for everybody and a few more\na very large knife that can cut a whole pie in one go\nnapkins"],
+    ["search words", "word counter\ncase converter\nslug generator\nline sorter\ntext diff"],
+    ["titles", "Minutes of the Thursday Pie Club\nShopping list\nWhat we have learned about ovens\nWho is to blame"],
+    ["links", "Links:\nhttps://www.example.com/wiki/a-long-name-of-a-page\nhttps://www.example.com/wiki/another-long-name-of-a-page"],
+    ["numbers", "1200\n350\n17\n99000"],
+    ["commands", "npm install\nnpm run build\nnpm test"],
+    ["one sentence per line", "Mira opened the meeting at seven.\nNobody had eaten the pie, and nobody said who had.\nEverybody had heard a noise.\nTom wants a proper oven, because this one has two moods."],
+    ["one paragraph per line", `${"The oven has two moods, off and volcano. ".repeat(6)}So we buy another one.\n${"Nobody had eaten the rhubarb pie. ".repeat(7)}Everybody had heard a noise.`],
+    ["a dialogue", "“Is there any pie left?”\n“No.”\n“Who ate it?”\n“Everybody.”"],
+    ["a poem in small letters", "the oven hums at ten to three,\nthe kettle sings along,\nthe pie is gone, and nobody\nwill say what has gone wrong."],
+    ["a short letter", "Dear Mira,\nThank you for the pie.\nIt was very good.\nYours,\nTom"],
+    ["Chinese places", "东京都\n涩谷区\n神南一丁目"],
+    ["Japanese names", "田中さん\n佐藤さん\n鈴木さん"],
+    ["a Chinese poem", "静夜思\n\n床前明月光，\n疑是地上霜。\n举头望明月，\n低头思故乡。"],
+    ["steps", "Heat the oven to 180 degrees.\nMix the flour with the butter.\nAdd the sugar and the eggs.\nBake for forty minutes."],
+    ["a log", "09:30 Mira opened the meeting. The oven was off.\n09:45 Tom arrived late. Nobody asked why.\n10:10 The vote was taken. The tart won."],
+    ["a chat", "hi tom. are you there\nyes. what is it\nthe oven is on fire\noh no"],
+  ])("leaves %s alone", (_, text) => {
+    expect(unwrapLines(text)).toEqual({ text, count: 0 });
+  });
+
+  it.each([
+    ["an email", "Mira opened the meeting at seven and asked who had eaten the rhubarb\npie. Nobody had eaten it. Everybody had heard a noise, and Tom Baker\nwants a proper oven."],
+    ["two lines", "The committee decided last week that every member of the club brings\none fork."],
+    ["a narrow column", "Yesterday I met\nMira at the pie\nclub, and Tom was\nthere as well."],
+    ["German, where nouns are capitals", "Der Ausschuss hat in der letzten Woche beschlossen, dass jedes\nMitglied eine Gabel mitbringt. Die neue und größere\nTorte bringt Tom."],
+    ["Arabic", "ذهبت أمس إلى نادي الفطائر مع صديقتي\nوأكلنا فطيرة كاملة ثم عدنا إلى البيت."],
+    ["an item of a list", "- Mira asked who had eaten the rhubarb pie and nobody said\n  anything about it\n- Tom wants an oven"],
+  ])("puts %s together", (_, text) => {
+    expect(unwrapLines(text).text).toBe(text.replace(/\n(?!-)\s*/g, " "));
+  });
+
+  it("finds the width of a paragraph between others", () => {
+    const email = "This paragraph was copied from an email, so every\nline was cut at a fixed width and the sentences\nno longer flow the way they were written.";
+    const other = "It also has “curly quotes”, an em dash — like this — and an ellipsis…\nCafé menus, naïve résumés and a little emoji 🎉 round it off.";
+    expect(unwrapLines(`${email}\n\n${other}`).text).toBe(`${email.replaceAll("\n", " ")}\n\n${other}`);
+  });
+
+  it("tells what was cut from what was not in the same text", () => {
+    const letter = "Thank you for the pie you sent us last week, it\narrived in one piece and was gone by the evening.\nEverybody asks for the recipe, so could you send\nit along with your next letter?";
+    const rest = "“Did you eat the pie that was on this plate now?”\n“No.”\n\nKind regards from all of us at the Thursday club,\nMira\n\n12 Baker Street\nLondon";
+    expect(unwrapLines(`${letter}\n\n${rest}`).text).toBe(`${letter.replaceAll("\n", " ")}\n\n${rest}`);
+    // A title too long for its line, and two sentences of which the first one fills it.
+    const title = "What we have learned about ovens, forks and rhubarb\npies";
+    const two = "Nobody has found out who ate the last piece of pie.\nPerhaps nobody ever will.";
+    expect(unwrapLines(`${title}\n\n${letter}\n\n${two}`).text).toBe(`${title}\n\n${letter}\n\n${two}`.replace(/(?<!\n)\n(?!\n)/g, " "));
+  });
+
+  it("puts a gap beside digits when the Chinese text does so", () => {
+    const line = "她每天傍晚都要爬上灯塔去看一看海上的\n142级台阶，她喜欢这段安静的时间，也喜\n欢从回廊上望出去的海湾。";
+    expect(unwrapLines(`${line}她3月来了。`).text).toBe(`${line.replaceAll("\n", "")}她3月来了。`);
+    expect(unwrapLines(`${line}她 3 月来了，5 月又走了。`).text).toBe(`${line.replace("\n", " ").replace("\n", "")}她 3 月来了，5 月又走了。`);
+  });
+
+  it("puts no gap into a Japanese word, nor behind a full-width comma", () => {
+    expect(unwrapLines("コピーするとクリップボードに入り、ダウンロー\nドすると保存されます。").text).toBe("コピーするとクリップボードに入り、ダウンロードすると保存されます。");
+    expect(unwrapLines("中日文每个字符算一个词。句点、问号、叹号或换行符表示一个句子的结束，\nDr. 和 e.g. 除外。").text).toBe("中日文每个字符算一个词。句点、问号、叹号或换行符表示一个句子的结束，Dr. 和 e.g. 除外。");
   });
 });
 
@@ -222,6 +288,9 @@ describe("cleanText", () => {
     expect(run("Put the the pie in in the oven.", { doubledWords: true })).toBe("Put the pie in in the oven.");
     expect(run("I know that that pie had had the the best crust.", { doubledWords: true })).toBe("I know that that pie had had the best crust.");
     expect(findDoubledWords("yavaş yavaş gel", "tr")).toEqual([]);
+    // Nobody here recognises Bengali or Urdu, and "e e.g." is a word and an abbreviation.
+    expect(findDoubledWords("সঙ্গে সঙ্গে গুনে দেয়। ساتھ ساتھ")).toEqual([]);
+    expect(findDoubledWords("exceto Dr. e e.g. em abreviações", "pt")).toEqual([]);
     expect(run("We flew to Bora Bora. The The is a band.", { doubledWords: true })).toBe("We flew to Bora Bora. The is a band.");
     expect(run("one the the the end of it", { doubledWords: true })).toBe("one the end of it");
   });
@@ -275,12 +344,12 @@ describe("cleanText", () => {
 
 describe("large inputs", () => {
   it("rejoins a very long wrapped paragraph in linear time", () => {
-    const lines = Array.from({ length: 50_000 }, (_, i) => `line number ${i} of a wrapped paragraph`);
+    const lines = Array.from({ length: 50_000 }, (_, i) => `line number ${i} of a wrapped paragraph, and the`);
     const started = performance.now();
     const result = unwrapLines(lines.join("\n"));
     expect(result.count).toBe(49_999);
     expect(result.text.includes("\n")).toBe(false);
-    expect(result.text.startsWith("line number 0 of a wrapped paragraph line number 1 ")).toBe(true);
+    expect(result.text.startsWith("line number 0 of a wrapped paragraph, and the line number 1 ")).toBe(true);
     expect(performance.now() - started).toBeLessThan(2000);
   });
 });

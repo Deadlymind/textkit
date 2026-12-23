@@ -1,4 +1,4 @@
-import { t } from "@/i18n";
+import { t } from "../i18n";
 import { wrapText } from "./text/transform";
 import type { ToolSlug } from "./tools";
 
@@ -91,6 +91,13 @@ function whole(text: string, language: string): string {
   return translated === key ? text : translated;
 }
 
+/** The Chinese and the Japanese translation break the lines of the copied email behind a comma. A program cuts them anywhere. */
+const cutLikeAnEmail = (text: string): string =>
+  text
+    .split("\n\n")
+    .map((part, index) => (index === 1 ? wrapText(part.replaceAll("\n", ""), { width: 16, breakLongWords: true }) : part))
+    .join("\n\n");
+
 /** Put a second space where the given gaps are, counted from the first word. */
 function doubleGaps(text: string, language: string, ...gaps: number[]): string {
   let n = -1;
@@ -151,7 +158,7 @@ export function pieClub(language: string): string {
 export function sampleFor(slug: ToolSlug, language: string): string {
   switch (slug) {
     case "text-cleaner":
-      return whole(messy, language);
+      return language === "zh" || language === "ja" ? cutLikeAnEmail(whole(messy, language)) : whole(messy, language);
     case "word-counter":
     case "readability":
     case "text-transform":

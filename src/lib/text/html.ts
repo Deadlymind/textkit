@@ -91,6 +91,13 @@ interface Tag extends Span {
   closing: boolean;
 }
 
+/** "Wrapped in <p> tags": one opening tag in the middle of a sentence is a word about HTML. */
+function isMentioned(html: string, from: number, to: number, { opened, closed }: Pairs): boolean {
+  if (closed.size > 0 || opened.size > 1 || !/^<[a-z]\w*>$/i.test(html.slice(from, to)) || /^<(?:br|hr|wbr)>$/i.test(html.slice(from, to))) return false;
+  if (html.indexOf("<") !== from || html.includes("<", to)) return false;
+  return /[\p{L}\p{M}\p{N},][^\S\n]+["'“„«‹(]*$/u.test(html.slice(Math.max(0, from - 20), from)) && /^(?:[-"'”’»›),.!?]|[^\S\n]+[^\p{Lu}\s])/u.test(html.slice(to, to + 12));
+}
+
 function tagsOf(html: string, pairs: Pairs, limit = Infinity): Tag[] {
   const tags: Tag[] = [];
   if (!html.includes("<")) return tags;
@@ -99,6 +106,7 @@ function tagsOf(html: string, pairs: Pairs, limit = Infinity): Tag[] {
     const closing = Boolean(slash ?? slash2);
     const tag = (name ?? name2 ?? "").toLowerCase();
     if (tag && !isTag(closing, tag, `${attributes ?? attributes2 ?? ""}${end ?? end2 ?? ""}`, pairs)) continue;
+    if (isMentioned(html, match.index, match.index + whole.length, pairs)) continue;
     tags.push({ from: match.index, to: match.index + whole.length, name: tag, closing });
     if (tags.length >= limit) break;
   }

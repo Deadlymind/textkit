@@ -55,7 +55,7 @@ export const faqGroups: { title: string; questions: Question[] }[] = [
       },
       {
         q: "What does “fix hard-wrapped text” do?",
-        a: "Text copied from emails, PDFs and terminals often has a line break at the end of every line. This option joins two lines when the next word had no room on the first one. Blank lines, list items and indented blocks stay as they are, and so do short lines, such as those of an address or a poem.",
+        a: "Text copied from emails, PDFs and terminals often has a line break at the end of every line. This option joins two lines when a sentence goes on in the second one because the first had no room left. Blank lines, list items and indented blocks stay as they are, and so do short lines, such as those of an address or a poem.",
       },
       {
         q: "Why does it warn about a letter from another alphabet?",

@@ -10,7 +10,7 @@ export interface Span {
 /** Shortened words that something always follows. */
 const ABBREVIATIONS = new Set(
   (
-    "mr mrs ms mx dr prof sr jr st vs e.g i.e fig figs gen col lt sgt capt rev hon approx est dept vol pp ca cf mt incl excl " +
+    "mr mrs ms mx dr prof sr jr st vs e.g i.e fig figs gen col lt sgt capt rev hon approx est dept vol pp ca cf mt incl excl www " +
     "bzw z.b d.h u.a nr evtl ggf inkl exkl zzgl str vgl abb dipl ing sog sra dra ud uds pág p.ej p.ex ee sig dott pag " +
     "bijv dhr mevr o.a d.w.z np tzn ul godz m.in т.е г им ул стр örn bkz sn"
   ).split(" "),
@@ -103,6 +103,8 @@ export function eachSentence(text: string, visit: (from: number, to: number) => 
     if (!marks) return false;
     const next = NEXT.exec(text.slice(end, end + 60))?.[1] ?? "";
     if (marks === "." && isShortened(text, at, start, next)) return true;
+    // «Правда?» — спросила она. A small letter behind the dash belongs to whoever tells it.
+    if (/^[^\S\r\n]+[—–][^\S\r\n]*\p{Ll}/u.test(text.slice(end, end + 12))) return true;
     if (!/^\p{Ll}/u.test(next) || /^[^\p{L}\p{N}]*\p{Ll}/u.test(text.slice(start, start + 200))) return false;
     if (whole.length > marks.length || /^(?:…|\.\.)/.test(marks)) return true;
     loose ??= isCareless(text);

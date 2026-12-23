@@ -1,4 +1,5 @@
 import { maskCode } from "./code";
+import { findMarkup } from "./html";
 import { guessLanguage } from "./language";
 import { splitLines } from "./segment";
 import { eachSentence, type Span } from "./sentences";
@@ -86,20 +87,36 @@ function upperFirst(word: string, language?: string): string {
   return (big.length > 1 && first.length === 1 ? big[0] + lower(big.slice(1), language) : big) + word.slice(first.length);
 }
 
-/** True when the letters in `text` are (almost) all capitals, so its capitalisation carries no meaning. */
+/** True when the letters in `text` are (almost) all capitals, so its capitalisation carries no meaning. A Japanese text with the word HTML is not. */
 function isShouting(text: string): boolean {
   let capitals = 0;
   let small = 0;
+  let others = 0;
   for (const ch of text) {
     if (!LETTER.test(ch)) continue;
     if (ch !== ch.toLowerCase()) capitals += 1;
     else if (ch !== ch.toUpperCase()) small += 1;
+    else others += 1;
   }
-  return capitals > 0 && small <= capitals * 0.1;
+  return capitals > 0 && small + others <= capitals * 0.1 + (others && 2);
 }
 
 /** iPhone, YouTube, McDonald: names that somebody spelled this way on purpose. */
 const isSpelledSo = (word: string): boolean => /\p{Ll}/u.test(word) && /\p{Lu}/u.test(word.slice(1));
+
+/** The text without its tags and entities, so that nobody gets <P> or &Nbsp; back. Every other character stays in its place. */
+function hideMarkup(text: string): string {
+  if (!/[<&]/.test(text)) return text;
+  const parts: string[] = [];
+  let at = 0;
+  for (const { from, to } of findMarkup(text)) {
+    if (from < at) continue;
+    parts.push(text.slice(at, from), text.slice(from, to).replace(/[^\n]/g, " "));
+    at = to;
+  }
+  parts.push(text.slice(at));
+  return parts.join("");
+}
 
 /** Links, addresses and file names. They stop working with other capitals. */
 function fixedNames(text: string): Span[] {
@@ -108,7 +125,7 @@ function fixedNames(text: string): Span[] {
     eachWord(text, (from, to, kind) => {
       if (kind === "address") places.push({ from, to });
     });
-  for (const { index, 0: name } of text.matchAll(NAME_WITH_DOTS)) places.push({ from: index, to: index + name.length });
+  for (const pattern of [NAME_WITH_DOTS, /(?<![\p{L}\p{N}])(?:https?|ftp):\/\/(?=[\s,.;)]|$)/giu]) for (const { index, 0: name } of text.matchAll(pattern)) places.push({ from: index, to: index + name.length });
   return places.sort((a, b) => a.from - b.from);
 }
 
@@ -119,7 +136,7 @@ interface Word {
 
 /** The words of a text that have capitals to change: not those in links, addresses, file names and code. */
 function wordsOf(text: string): Word[] {
-  const seen = maskCode(text);
+  const seen = maskCode(hideMarkup(text));
   const names = fixedNames(seen);
   let next = 0;
   const words: Word[] = [];
@@ -139,6 +156,7 @@ export function toTitleCase(text: string, language?: string): string {
   const own = languageOf(text, language);
   const small = smallWords(own);
   const words = wordsOf(text);
+  const bare = hideMarkup(text);
   const parts: string[] = [];
   let cursor = 0;
   let line = { from: 0, to: -1, shouting: false };
@@ -155,12 +173,12 @@ export function toTitleCase(text: string, language?: string): string {
     // iPhone and NASA, and names out of a program, which hang together by underscores.
     const hasOwnCapitals = !line.shouting && (word.slice(1) !== word.slice(1).toLowerCase() || text[at - 1] === "_" || text[end] === "_");
     const before = first ? undefined : words[i - 1];
-    const between = text.slice(before ? before.at + before.word.length : line.from, at);
+    const between = bare.slice(before ? before.at + before.word.length : line.from, at);
     const previous = before?.word.toLowerCase() ?? "";
     // "Mr. and Mrs.", "vs. the", "U.S. and": the full stop belongs to an abbreviation, not to the end of a clause.
     const afterAbbreviation = between.startsWith(".") && (/^\p{L}$/u.test(previous) || TITLE_ABBREVIATIONS.has(previous));
     const opensClause = (first && !/[\p{L}\p{N}]/u.test(between)) || (!afterAbbreviation && /[:.!?—–]\s*["'“‘„«(]*$/.test(between));
-    const isLast = !/[\p{L}\p{N}\ue000\ue001]/u.test(text.slice(end, line.to));
+    const isLast = !/[\p{L}\p{N}\ue000\ue001]/u.test(bare.slice(end, line.to));
     parts.push(text.slice(cursor, at), hasOwnCapitals ? word : small.has(little) && !opensClause && !isLast ? little : upperFirst(little, own));
     cursor = end;
   });
@@ -171,11 +189,12 @@ export function toTitleCase(text: string, language?: string): string {
 /** Longer words that headlines leave small as well. */
 const LITTLE = new Set(["with", "from", "into", "over", "onto", "than", "that", "upon"]);
 
-/** The Way Headlines Are Written: no longer word begins with a small letter. */
+/** The Way Headlines Are Written: no longer word begins with a small letter, and at least half of all words with a capital. Scripts without capitals have no such thing. */
 function isHeadline(words: readonly Word[]): boolean {
   const lettered = words.filter(({ word }) => LETTER.test(word));
+  if (lettered.some(({ word }) => /(?![ªº])\p{Lo}/u.test(word))) return false;
   const small = lettered.some(({ word }, i) => i > 0 && word.length > 3 && /^\p{Ll}/u.test(word) && !LITTLE.has(word) && !isSpelledSo(word));
-  return !small && lettered.slice(1).some(({ word }) => /^\p{Lu}\p{Ll}/u.test(word));
+  return !small && lettered.filter(({ word }) => /^\p{Lu}/u.test(word)).length * 2 >= lettered.length && lettered.slice(1).some(({ word }) => /^\p{Lu}\p{Ll}/u.test(word));
 }
 
 /**
@@ -188,8 +207,16 @@ export function toSentenceCase(text: string, language?: string): string {
   const shouting = isShouting(text);
   const little = shouting ? lower(text, own) : text;
   const starts: number[] = [];
-  eachSentence(little.length === text.length ? little : text, (from) => starts.push(from), true);
+  const bare = hideMarkup(text);
+  eachSentence(little.length === text.length ? hideMarkup(little) : bare, (from) => starts.push(from), true);
   const words = wordsOf(text);
+  // Beside ordinary sentences, a short line in capitals is a name: "Mira Oven", "Dear Tom".
+  let ordinary = false;
+  for (let i = 0, last = 0; i < words.length && !ordinary; i = last) {
+    const end = text.indexOf("\n", words[i].at);
+    while (last < words.length && (end < 0 || words[last].at < end)) last += 1;
+    ordinary = last - i > 3 && !isHeadline(words.slice(i, last));
+  }
   const english = !own || own === "en";
   const parts: string[] = [];
   let cursor = 0;
@@ -205,10 +232,11 @@ export function toSentenceCase(text: string, language?: string): string {
       const here = words.slice(i, last);
       const letters = here.reduce((sum, one) => sum + one.word.length, 0);
       const loud = shouting || (here.length > 1 && letters > 12 && isShouting(text.slice(at, to)));
-      line = { to, shouting: loud, lowers: loud || (own !== "de" && isHeadline(here)) };
+      line = { to, shouting: loud, lowers: loud || (own !== "de" && (here.length > 3 || !ordinary) && isHeadline(here)) };
     }
     while (next < starts.length && starts[next] <= at) {
-      opens = true;
+      // A sentence that begins with an address or with code has begun already.
+      opens = !/[\p{L}\p{N}]/u.test(bare.slice(starts[next], at));
       next += 1;
     }
     const end = at + word.length;

@@ -7,7 +7,7 @@ import { locate } from "./marks";
 import { curlQuotes, normalizeQuotes } from "./quotes";
 import type { Span } from "./sentences";
 import { isStopWord } from "./stopwords";
-import { joinedLines, meetsWithoutGap } from "./wraps";
+import { joinedLines, meetsWithoutGap, writesClose } from "./wraps";
 
 export { decodeEntities, findMarkup, findTags, normalizeQuotes, removeInvisible, stripHtml };
 
@@ -130,9 +130,9 @@ const DOUBLED_ON_PURPOSE: Record<string, string> = {
   ru: "да нет очень что это еле чуть",
   uk: "так ні дуже що це ледь",
 };
-/** Languages that double words as part of their grammar: yavaş yavaş, धीरे धीरे, xanh xanh. */
+/** Languages that double words as part of their grammar: yavaş yavaş, धीरे धीरे, xanh xanh. Some of them nobody recognises here, so there only English slips count. */
 const DOUBLING = new Set(["tr", "hi", "vi", "id", "bn", "ur", "ko", "th"]);
-const DOUBLED = /(?<![\p{L}\p{N}\p{M}'’_-])(\p{L}[\p{L}\p{M}'’]*)([ \t]+)\1(?![\p{L}\p{N}\p{M}'’_-])/giu;
+const DOUBLED = /(?<![\p{L}\p{N}\p{M}'’_-])(\p{L}[\p{L}\p{M}'’]*)([ \t]+)\1(?!\.?[\p{L}\p{N}\p{M}'’_-])/giu;
 
 /** Words typed twice in a row. The place covers the gap and the second word: what goes. */
 export function findDoubledWords(text: string, language: string | null = guessLanguage(text), limit = Infinity): Span[] {
@@ -144,7 +144,7 @@ export function findDoubledWords(text: string, language: string | null = guessLa
   DOUBLED.lastIndex = 0;
   for (let match = DOUBLED.exec(seen); match && places.length < limit; match = DOUBLED.exec(seen)) {
     const [whole, word] = match;
-    if (fine.has(word.toLowerCase())) continue;
+    if (fine.has(word.toLowerCase()) || (!language && !isStopWord(word))) continue;
     // Bora Bora, Baden Baden: a name may hold a word twice. "The The" is still a slip.
     if (/^\p{Lu}/u.test(word) && /^\p{Lu}/u.test(whole.slice(-word.length)) && !isStopWord(word, own)) continue;
     places.push({ from: match.index + word.length, to: match.index + whole.length });
@@ -239,6 +239,7 @@ export function findJoints(text: string): Joint[] {
   const cut = pairs.filter(({ head, tail }) => /\p{L}-[ \t]*$/u.test(head.text) && /^[ \t]*\p{Ll}/u.test(tail.text)).length;
   // One hyphen at the end of a line belongs to its word. Many of them come from a program that splits words.
   const splitting = cut > 2 && cut >= pairs.length * 0.08;
+  const close = pairs.length > 0 && writesClose(text);
   let words: Set<string> | undefined;
   let german: boolean | undefined;
   return pairs.map(({ head, tail }): Joint => {
@@ -246,7 +247,7 @@ export function findJoints(text: string): Joint[] {
     const after = tail.text.trimStart();
     const from = head.from + before.length;
     const to = tail.to - after.length;
-    if (meetsWithoutGap(before, after)) return { from, to, gap: "" };
+    if (meetsWithoutGap(before, after, close)) return { from, to, gap: "" };
     if (before.endsWith("\u00ad")) return { from: from - 1, to, gap: "" };
     if (!/\p{L}-$/u.test(before) || !/^\p{L}/u.test(after)) return { from, to, gap: " " };
     if (LEFT_OUT.test(after)) return { from, to, gap: " " };
@@ -281,10 +282,11 @@ export function unwrapLines(text: string): { text: string; count: number } {
 /** Everything on one line. */
 function joinLines(text: string): { text: string; count: number } {
   let count = 0;
+  const close = writesClose(text);
   const joined = text.replace(/(?<![ \t\n])[ \t]*\n[ \t\n]*|^[ \t]*\n[ \t\n]*/g, (gap: string, at: number) => {
     count += 1;
     const end = at + gap.length;
-    return at === 0 || end === text.length || meetsWithoutGap(text.slice(at - 1, at), text.slice(end, end + 1)) ? "" : " ";
+    return at === 0 || end === text.length || meetsWithoutGap(text.slice(at - 1, at), text.slice(end, end + 1), close) ? "" : " ";
   });
   return { text: joined, count };
 }
