@@ -173,7 +173,11 @@ export function Diff() {
             t("Working…")
           ) : result && !empty && !result.identical ? (
             <>
-              <span className={s.added}>{added(result.stats.added)}</span>, <span className={s.gone}>{removed(result.stats.removed)}</span>,{" "}
+              {/* The invisible joiner keeps a comma on the line of the word before it. */}
+              <span className={s.added}>{added(result.stats.added)}</span>
+              {"\u2060, "}
+              <span className={s.gone}>{removed(result.stats.removed)}</span>
+              {"\u2060, "}
               {result.others ? `${plural(result.others, "{count} change to punctuation or spaces", "{count} changes to punctuation or spaces")}, ` : null}
               {t("{percent} alike", { percent: percent(result.stats.similarity, result.stats.similarity === 100 ? 0 : 1) })}
             </>

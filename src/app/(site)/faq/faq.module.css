@@ -81,3 +81,10 @@
     padding-top: 0;
   }
 }
+
+/* Russian and Ukrainian stand in the letters of the device, which can be wide. A long word stays whole. */
+@media (min-width: 861px) and (max-width: 1500px) {
+  :global(html:is([lang="ru"], [lang="uk"])) .page h2 {
+    font-size: calc(clamp(1.2rem, 1.95vw, 1.8rem) * var(--big));
+  }
+}
