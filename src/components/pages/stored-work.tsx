@@ -2,6 +2,7 @@
 
 import { Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { classicText, forgetClassic } from "@/components/desk/classic-text";
 import { DRAFT, type DeskState, useDesk } from "@/components/desk/desk";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -50,13 +51,16 @@ export function StoredWork() {
   const kept: [what: string, how: string][] = [];
   if (desk.savedAt !== null) {
     const options = Object.keys(desk.state.options).length;
-    const mine = contents(desk.state);
+    // A text of the classic design is on the desk, but not stored by this one.
+    const mine = desk.state.lent ? "" : contents(desk.state);
     if (mine) kept.push([t("The text on your desk"), mine]);
     if (options) kept.push([t("The options you chose"), plural(options, "for {count} tool", "for {count} tools")]);
   }
   const lastKept = kept.length ? desk.savedAt : null;
   const theirs = aside ? contents(aside) : "";
   if (theirs) kept.push([t("A version from another tab"), theirs]);
+  const classic = desk.ready ? classicText() : null;
+  if (classic) kept.push([t("A text in the classic design"), t("{words}, until this tab is closed", { words: plural(countWords(classic.text), "{count} word", "{count} words") })]);
   if (recipes.length) kept.push([t("Your recipes"), recipes.map((recipe) => recipe.name).join(", ")]);
   if (favourites.length) kept.push([t("Favourite tools"), favourites.map((slug) => t(getTool(slug).name)).join(", ")]);
   if (recent.length) kept.push([t("Tools used last"), recent.map((slug) => t(getTool(slug).name)).join(", ")]);
@@ -64,6 +68,7 @@ export function StoredWork() {
 
   const clear = async () => {
     desk.forget();
+    forgetClassic();
     await clearShelf();
     setAsking(false);
     toast.success(t("Your saved work is gone from this browser."));
@@ -92,7 +97,7 @@ export function StoredWork() {
         {t("Clear saved work")}
       </Button>
       <Dialog open={asking} onClose={() => setAsking(false)} title={t("Clear saved work?")}>
-        <p>{t("This removes the text on your desk with its steps, your recipes and your favourites from this browser. It cannot be undone.")}</p>
+        <p>{t("This removes everything listed on this page from this browser: texts, options, recipes and favourites. It cannot be undone.")}</p>
         <p className={s.row}>
           <Button kind="main" onClick={() => void clear()}>
             {t("Clear saved work")}

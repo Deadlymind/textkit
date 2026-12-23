@@ -785,7 +785,7 @@ test("a comparison shows itself, and nothing that differs is passed over", async
   await expect(page.getByText("The changed text has the line breaks of Windows, the original has plain ones.")).toBeVisible();
 
   // A line break between two words has a sign of its own.
-  await page.getByRole("button", { name: "Words", exact: true }).click();
+  await page.getByRole("radio", { name: "Words", exact: true }).check();
   await sheet(page, "Original").fill("one two");
   await sheet(page, "Changed").fill("one\ntwo");
   const added = page.locator('[data-place="result"] ins');

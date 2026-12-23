@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { LastChanged, StoredWork } from "@/components/pages/stored-work";
+import { DesignNote } from "@/design/DesignSwitch";
 import { siteConfig, socialImage } from "@/lib/site";
 import s from "./privacy.module.css";
 
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
   openGraph: { type: "website", siteName: siteConfig.name, title: `${title} · ${siteConfig.name}`, description, url: "/privacy/", images: [socialImage] },
 };
 
-const sections: { title: string; body: string[] }[] = [
+const sections: { title: string; body: string[]; cookie?: boolean }[] = [
   {
     title: "What happens to your text",
     body: [
@@ -33,8 +34,10 @@ const sections: { title: string; body: string[] }[] = [
     body: [
       "So that a reload loses nothing, your current work and your preferences stay in this browser's storage: the text on your desk with its steps, the options of the tools, your recipes, your favourites, and the language and theme you chose. None of it is sent over the network, and another browser or another device knows nothing about it.",
       "If you worked on different texts in two tabs, the version of the other tab is kept as well and offered to you for two weeks.",
-      "“Clear saved work” removes the text, the recipes and the favourites at once. Deleting the site data of this page in your browser's settings removes the rest as well. In a private window nothing outlives the window. TextKit does not use cookies.",
+      "The classic design keeps a text only until its tab is closed. When you change to this design in that tab, the text appears here as well. It is stored here only once you have worked on it here.",
+      "“Clear saved work” removes the texts, the options, the recipes and the favourites at once. Deleting the site data of this page in your browser's settings removes the rest as well. In a private window nothing outlives the window.",
     ],
+    cookie: true,
   },
   {
     title: "Sending a text to another Loadout app",
@@ -76,9 +79,10 @@ export default function PrivacyPage() {
               {section.body.map((paragraph) => (
                 <p key={paragraph}>{paragraph}</p>
               ))}
+              {section.cookie ? <DesignNote /> : null}
             </section>
           ))}
-          <LastChanged date="2026-12-22" />
+          <LastChanged date="2026-12-23" />
         </div>
       </div>
     </div>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LanguageMenu } from "@/app/language";
 import { Menu } from "@/components/ui/menu";
+import { DesignSwitch } from "@/design/DesignSwitch";
 import { t } from "@/i18n";
 import { LoadoutButton, PaletteButton } from "@/kit";
 import { navLinks, siteConfig } from "@/lib/site";
@@ -33,17 +34,21 @@ export function Header() {
       </nav>
       <div className={s.right}>
         <PaletteButton className={s.palette} />
+        <DesignSwitch here="new" />
         <LanguageMenu />
         <ThemeButton />
         <div className={s.pages}>
           <Menu kind="quiet" caret={false} className={s.iconButton} name={t("Menu")} title={t("Menu")} label={<Lines size={22} aria-hidden="true" />}>
-            {(close) =>
-              navLinks.map((link) => (
-                <Link key={link.href} href={link.href} aria-current={here(link.href)} onClick={close}>
-                  {t(link.label)}
-                </Link>
-              ))
-            }
+            {(close) => (
+              <>
+                {navLinks.map((link) => (
+                  <Link key={link.href} href={link.href} aria-current={here(link.href)} onClick={close}>
+                    {t(link.label)}
+                  </Link>
+                ))}
+                <DesignSwitch here="new" row />
+              </>
+            )}
           </Menu>
         </div>
         <LoadoutButton />

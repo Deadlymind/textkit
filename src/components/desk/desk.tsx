@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useCommands, useDraft, useHistory } from "@/kit";
+import { useClassicWork, useCommands, useDraft, useHistory } from "@/kit";
 import { pieClub, sampleFor } from "@/lib/samples";
 import { newId, soundSteps } from "@/lib/shelf";
 import { defaultCountOptions, type CountOptions } from "@/lib/text/count";
@@ -10,6 +10,7 @@ import { endsOf, evenEnds } from "@/lib/text/ends";
 import { defaultLoremOptions, defaultRandomOptions, type LoremOptions, type RandomOptions } from "@/lib/text/generate";
 import { defaultStepOptions, withStep, type Step, type StepOptions, type StepTool } from "@/lib/text/steps";
 import type { ToolSlug } from "@/lib/tools";
+import { CLASSIC, classicText, isNews, takeOver, type ClassicText } from "./classic-text";
 import { deskFlag } from "./desk-wait";
 import type { FileForm } from "./files";
 
@@ -57,6 +58,10 @@ export interface DeskState extends FileForm {
   otherFile?: FileForm & { name: string };
   /** The options of each tool the way they were left. */
   options: Partial<ToolOptions>;
+  /** The text is that of the classic design, and nobody has worked on it here yet. Never part of what is stored. */
+  lent?: boolean;
+  /** Somebody asked for the samples, so no text of the classic design takes their place. */
+  samples?: boolean;
 }
 
 const blank: DeskState = { text: null, name: null, steps: [], other: null, options: {} };
@@ -124,10 +129,12 @@ export function useDesk(): Desk {
 const fromWindows = (text: string) => endsOf(text) === "\r\n";
 const even = (text: string, mark = false) => ({ text: evenEnds(text), crlf: fromWindows(text), mark });
 
-const untouched = (state: DeskState) => state.text === null && !state.minutes && state.other === null && !state.steps.length && !Object.keys(state.options).length;
+/** Nobody has put anything on it. */
+const bare = (state: DeskState) => state.text === null && !state.minutes && state.other === null && !state.steps.length;
+const untouched = (state: DeskState) => bare(state) && !Object.keys(state.options).length;
 
 export function DeskProvider({ children }: { children: ReactNode }) {
-  const { value: state, set, undo, redo, canUndo, canRedo, reset } = useHistory<DeskState>(blank);
+  const { value: own, set, undo, redo, canUndo, canRedo, reset } = useHistory<DeskState>(blank);
   const [opened, setOpened] = useState<string | null>(null);
   // Set by the first thing somebody does: a draft that is read later must not wipe it out.
   const touched = useRef(false);
@@ -136,13 +143,30 @@ export function DeskProvider({ children }: { children: ReactNode }) {
 
   // A desk that nobody has used leaves nothing behind. One that was emptied is kept like any other: another tab
   // may have put its text there in the meantime, which is then set aside and not thrown away.
-  const empty = untouched(state);
-  const draft = useMemo(() => (empty && !canUndo && !canRedo ? null : { state, opened }), [empty, canUndo, canRedo, state, opened]);
+  const empty = untouched(own);
+  const draft = useMemo(() => (empty && !canUndo && !canRedo ? null : { state: own, opened }), [empty, canUndo, canRedo, own, opened]);
   const { savedAt, ready, forget } = useDraft(DRAFT, draft, (saved) => {
     if (touched.current && opening.current) return;
-    reset({ ...blank, ...saved.state, steps: soundSteps(saved.state.steps) });
+    reset({ ...blank, ...saved.state, samples: undefined, steps: soundSteps(saved.state.steps) });
     setOpened(saved.opened);
   });
+
+  // A text from the classic design takes the place of the samples. It is only lent: that design keeps it until the
+  // tab is closed, so none of it is stored here before somebody works on it.
+  const loan = useMemo(() => {
+    const found = ready ? classicText() : null;
+    return found && isNews(found) ? found : null;
+  }, [ready]);
+  const lend = useCallback((now: DeskState): DeskState => (loan && bare(now) && !now.samples ? { ...now, ...loan, lent: true } : now), [loan]);
+  const state = useMemo(() => lend(own), [lend, own]);
+  const lent = Boolean(state.lent);
+  const wasLent = useRef(false);
+  useEffect(() => {
+    if (!loan || wasLent.current === lent) return;
+    // Worked on or put away, the same text does not come a second time. With all of that undone it does.
+    takeOver(lent ? null : loan);
+    wasLent.current = lent;
+  }, [loan, lent]);
   useEffect(() => {
     if (ready) opening.current = false;
   }, [ready]);
@@ -160,16 +184,35 @@ export function DeskProvider({ children }: { children: ReactNode }) {
   const change = useCallback(
     (next: (now: DeskState) => DeskState, label?: string) => {
       touched.current = true;
-      set(next, label);
+      set((now) => {
+        const before = lend(now);
+        const after = next(before);
+        return after === before ? now : { ...after, lent: undefined };
+      }, label);
     },
-    [set],
+    [set, lend],
   );
+  // With a text on the desk that is newer over there, a message offers it.
+  useClassicWork(CLASSIC, {
+    ready,
+    empty: false,
+    read: () => {
+      // An empty desk shows it already, and the very same text is no news.
+      const found = bare(own) ? null : classicText();
+      return found && !(found.text === own.text && (found.other ?? own.other) === own.other) ? JSON.stringify(found) : null;
+    },
+    open: (found) => {
+      const { text, other } = JSON.parse(found) as ClassicText;
+      change((now) => ({ ...now, ...even(text), name: null, minutes: undefined, steps: [], ...(other === null ? {} : { other, otherFile: undefined }) }));
+      setOpened(null);
+    },
+  });
 
   const actions = useMemo(
     () => ({
       forget: () => {
         touched.current = true;
-        reset(blank);
+        reset({ ...blank, samples: true });
         setOpened(null);
         void forget();
       },
@@ -177,12 +220,15 @@ export function DeskProvider({ children }: { children: ReactNode }) {
         touched.current = true;
         setOpened(id);
       },
-      setOptions: <K extends keyof ToolOptions>(tool: K, options: Partial<ToolOptions[K]>, start?: ToolOptions[K]) =>
-        change((now) => {
+      setOptions: <K extends keyof ToolOptions>(tool: K, options: Partial<ToolOptions[K]>, start?: ToolOptions[K]) => {
+        touched.current = true;
+        // Not a change of the text: one that is only lent stays so.
+        set((now) => {
           const before: ToolOptions[K] = { ...defaultToolOptions[tool], ...(now.options[tool] ?? start) };
           const same = (Object.keys(options) as (keyof ToolOptions[K])[]).every((key) => Object.is(before[key], options[key]));
           return same ? now : { ...now, options: { ...now.options, [tool]: { ...before, ...options } } };
-        }, `options:${tool}:${Object.keys(options).join()}`),
+        }, `options:${tool}:${Object.keys(options).join()}`);
+      },
       type: (text: string, folded: number, other?: string) => change((now) => ({ ...now, text, steps: folded ? now.steps.slice(folded) : now.steps, other: now.other ?? other ?? null }), "typing"),
       put: (text: string, name: string | null = null, mark = false) => {
         change((now) => ({ ...now, ...even(text, mark), name, steps: [] }));
@@ -234,11 +280,11 @@ export function DeskProvider({ children }: { children: ReactNode }) {
       setSteps: (steps: readonly Step[], from: string) => change((now) => ({ ...now, text: now.text ?? from, steps })),
       startOver: () => {
         // Where the samples are on show already there is nothing to do, and nothing to undo.
-        change((now) => (untouched({ ...now, options: {} }) ? now : { ...blank, options: now.options }));
+        change((now) => (bare(now) ? now : { ...blank, options: now.options, samples: true }));
         setOpened(null);
       },
     }),
-    [change, reset, forget],
+    [change, set, reset, forget],
   );
 
   const optionsOf = useCallback(<K extends keyof ToolOptions>(tool: K): ToolOptions[K] => ({ ...defaultToolOptions[tool], ...state.options[tool] }), [state.options]);
