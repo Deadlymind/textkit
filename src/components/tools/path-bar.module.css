@@ -128,3 +128,14 @@
     hyphens: manual;
   }
 }
+/* "Kleinschreibung" and "Hoofdlettergebruik" stay whole beside the button. */
+@media (max-width: 345px) {
+  :global(html:is([lang="de"], [lang="nl"])) .trying {
+    min-width: 9.4rem;
+    padding-inline: 0.45rem;
+  }
+  :global(html:is([lang="de"], [lang="nl"])) .trying strong {
+    font-size: 0.8438rem;
+    letter-spacing: -0.025em;
+  }
+}

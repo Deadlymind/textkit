@@ -13,13 +13,16 @@ import { useLocale } from "@/use-locale";
 import s from "./chain.module.css";
 import { useDesk } from "./desk";
 
+/** A long name may part after its stroke: "Groß-/Kleinschreibung". */
+const parted = (name: string): ReactNode[] => name.split("/").flatMap((part, i) => (i ? ["/", <wbr key={part} />, part] : [part]));
+
 /** A step in words: what it is, and what it does. */
 export function StepWords({ step, note }: { step: Step; note?: ReactNode }) {
   useLocale();
   const { name, detail, own } = describeStep(step);
   return (
     <span className={s.words}>
-      <strong>{name}</strong>
+      <strong>{parted(name)}</strong>
       <small data-user-content={own || undefined} dir={own ? "auto" : undefined}>
         {note ?? detail}
       </small>

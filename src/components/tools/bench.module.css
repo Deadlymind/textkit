@@ -94,6 +94,11 @@
   color: var(--muted);
   text-wrap: balance;
 }
+/* Its words stay whole: rather the views go into the next row. */
+:global(html:not([lang="en"])) .note {
+  min-width: min-content;
+  overflow-wrap: break-word;
+}
 /* A note of two parts breaks between them. */
 .note > span {
   display: inline-block;
